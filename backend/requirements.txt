@@ -1,0 +1,22 @@
+# FastAPI Backend Requirements
+# Python 3.8+ required
+
+# Core FastAPI framework
+fastapi==0.104.1
+
+# ASGI server for running FastAPI
+uvicorn[standard]==0.24.0
+
+# Data validation
+pydantic==2.5.0
+
+# ML model loading and prediction
+joblib==1.3.2
+scikit-learn==1.3.2
+numpy==1.24.3
+
+# Optional: For better performance
+python-multipart==0.0.6
+
+# Optional: For API testing
+httpx==0.25.1
