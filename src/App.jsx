@@ -16,6 +16,7 @@ import Invoices from './pages/Invoices';
 import Reports from './pages/Reports';
 import MLTesting from './pages/MLTesting';
 import MLAnalytics from './pages/MLAnalytics';
+import Inventory from './pages/Inventory';
 
 function App() {
   return (
@@ -66,6 +67,17 @@ function App() {
                 <ProtectedRoute allowedRoles={['Site Engineer', 'Project Manager', 'Accounts']}>
                   <Layout>
                     <Materials />
+                  </Layout>
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/inventory"
+              element={
+                <ProtectedRoute allowedRoles={['Site Engineer', 'Project Manager', 'Accounts']}>
+                  <Layout>
+                    <Inventory />
                   </Layout>
                 </ProtectedRoute>
               }

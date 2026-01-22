@@ -1,24 +1,31 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useNetwork } from '../context/NetworkContext';
 import { Card, CardTitle, CardContent } from '../components/ui/Card';
 import { Input, Select, Textarea } from '../components/ui/Input';
 import Button from '../components/ui/Button';
 import { Badge, StatusBadge } from '../components/ui/Badge';
+import { Loader } from '../components/ui/Loader';
 import Modal from '../components/ui/Modal';
-import { BoxIcon, PlusIcon, CheckIcon, XIcon, AlertIcon } from '../components/ui/Icons';
-import { dbOperations, syncQueue } from '../utils/db';
+import { BoxIcon, PlusIcon, CheckIcon, XIcon, AlertIcon, WarehouseIcon } from '../components/ui/Icons';
 import { formatDate, formatCurrency, generateId } from '../utils/helpers';
+import { api } from '../services/api';
+// Fallback to mock data
 import { mockProjects, mockMaterialRequests } from '../data/mockData';
 
 const Materials = () => {
   const { user } = useAuth();
   const { isOnline } = useNetwork();
+  const navigate = useNavigate();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [materialRequests, setMaterialRequests] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const [projects, setProjects] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
   const [filterStatus, setFilterStatus] = useState('all');
-  
+  const [usingMockData, setUsingMockData] = useState(false);
+
   const [formData, setFormData] = useState({
     projectId: '',
     requiredBy: '',
@@ -27,18 +34,28 @@ const Materials = () => {
   });
 
   useEffect(() => {
-    loadMaterialRequests();
+    loadData();
   }, []);
 
-  const loadMaterialRequests = async () => {
+  const loadData = async () => {
     try {
-      const records = await dbOperations.getAll('materialRequests');
-      // Combine with mock data for demonstration
-      const allRequests = [...mockMaterialRequests, ...records];
-      setMaterialRequests(allRequests.reverse());
+      setLoading(true);
+
+      const [materialsData, projectsData] = await Promise.all([
+        api.materials.getAll(),
+        api.projects.getAll()
+      ]);
+
+      setMaterialRequests(materialsData || []);
+      setProjects(projectsData || []);
+      setUsingMockData(false);
     } catch (err) {
-      console.error('Error loading material requests:', err);
+      console.warn('Failed to fetch from Supabase, using mock data:', err);
       setMaterialRequests(mockMaterialRequests);
+      setProjects(mockProjects);
+      setUsingMockData(true);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -77,37 +94,44 @@ const Materials = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setLoading(true);
+    setSubmitting(true);
 
     try {
-      const selectedProject = mockProjects.find(p => p.id === formData.projectId);
-      
+      const selectedProject = projects.find(p => p.id === formData.projectId);
+
       // Calculate estimated cost (mock calculation)
       const estimatedCost = formData.items.reduce((sum, item) => {
         return sum + (parseFloat(item.quantity) || 0) * 1000; // Mock price
       }, 0);
 
       const requestData = {
-        id: generateId(),
-        projectId: formData.projectId,
-        projectName: selectedProject?.name || '',
-        requestedBy: user.name,
-        requestedById: user.id,
-        requestDate: new Date().toISOString(),
+        project_id: formData.projectId,
+        project_name: selectedProject?.name || '',
+        requested_by: user.name,
+        request_date: new Date().toISOString().split('T')[0],
         items: formData.items,
-        estimatedCost,
-        requiredBy: formData.requiredBy,
+        estimated_cost: estimatedCost,
+        required_by: formData.requiredBy,
         status: 'pending',
-        remarks: formData.remarks,
-        approvedBy: null,
-        approvalDate: null,
-        synced: isOnline
+        remarks: formData.remarks
       };
 
-      await dbOperations.add('materialRequests', requestData);
-      
-      if (!isOnline) {
-        await syncQueue.add('materialRequests', requestData, 'create');
+      if (usingMockData) {
+        // If using mock data, just add to local state
+        const newRequest = {
+          id: generateId(),
+          ...requestData,
+          projectName: requestData.project_name,
+          requestedBy: requestData.requested_by,
+          requestDate: requestData.request_date,
+          estimatedCost: requestData.estimated_cost,
+          requiredBy: requestData.required_by
+        };
+        setMaterialRequests([newRequest, ...materialRequests]);
+      } else {
+        // Submit to Supabase
+        await api.materials.create(requestData);
+        await loadData();
       }
 
       // Reset form
@@ -119,43 +143,48 @@ const Materials = () => {
       });
 
       setIsModalOpen(false);
-      loadMaterialRequests();
     } catch (err) {
       console.error('Error submitting material request:', err);
       alert('Failed to submit request. Please try again.');
     } finally {
-      setLoading(false);
+      setSubmitting(false);
     }
   };
 
   const handleApproval = async (requestId, status, remarks = '') => {
     try {
-      const request = materialRequests.find(r => r.id === requestId);
-      if (!request) return;
+      console.log('handleApproval called:', { requestId, status, usingMockData });
 
-      const updatedRequest = {
-        ...request,
-        status,
-        approvedBy: user.name,
-        approvalDate: new Date().toISOString(),
-        approvalRemarks: remarks,
-        synced: isOnline
-      };
-
-      await dbOperations.update('materialRequests', updatedRequest);
-      
-      if (!isOnline) {
-        await syncQueue.add('materialRequests', updatedRequest, 'update');
+      if (usingMockData) {
+        // Update local state only - using functional update to avoid stale closure
+        setMaterialRequests(prevRequests =>
+          prevRequests.map(r =>
+            r.id === requestId
+              ? {
+                ...r,
+                status,
+                approvedBy: user.name,
+                approved_by: user.name,
+                approvalDate: new Date().toISOString(),
+                approval_date: new Date().toISOString()
+              }
+              : r
+          )
+        );
+      } else {
+        await api.materials.updateStatus(requestId, status, user.name);
+        await loadData();
       }
-
-      loadMaterialRequests();
     } catch (err) {
       console.error('Error updating request:', err);
       alert('Failed to update request. Please try again.');
     }
   };
 
-  const projectOptions = mockProjects
+  // Helper to get property with snake_case or camelCase fallback
+  const getProp = (obj, snakeCase, camelCase) => obj[snakeCase] ?? obj[camelCase];
+
+  const projectOptions = projects
     .filter(p => p.status === 'active')
     .map(p => ({ value: p.id, label: p.name }));
 
@@ -165,11 +194,22 @@ const Materials = () => {
     { value: 'high', label: 'High' }
   ];
 
-  const filteredRequests = filterStatus === 'all' 
-    ? materialRequests 
+  const filteredRequests = filterStatus === 'all'
+    ? materialRequests
     : materialRequests.filter(r => r.status === filterStatus);
 
   const canApprove = user?.role === 'Project Manager' || user?.role === 'Accounts';
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <div className="text-center">
+          <Loader className="mx-auto mb-4" />
+          <p className="text-gray-600">Loading material requests...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -178,15 +218,27 @@ const Materials = () => {
           <h1 className="text-2xl md:text-3xl font-bold text-gray-900">Material Requests</h1>
           <p className="text-gray-600 mt-1">Manage material procurement requests</p>
         </div>
-        {(user?.role === 'Site Engineer' || user?.role === 'Project Manager') && (
+        <div className="flex items-center gap-3">
+          {usingMockData && (
+            <Badge variant="warning">Demo Data</Badge>
+          )}
           <Button
-            onClick={() => setIsModalOpen(true)}
-            variant="primary"
-            icon={<PlusIcon className="w-5 h-5" />}
+            onClick={() => navigate('/inventory')}
+            variant="secondary"
+            icon={<WarehouseIcon className="w-5 h-5" />}
           >
-            New Request
+            Current Inventory
           </Button>
-        )}
+          {(user?.role === 'Site Engineer' || user?.role === 'Project Manager') && (
+            <Button
+              onClick={() => setIsModalOpen(true)}
+              variant="primary"
+              icon={<PlusIcon className="w-5 h-5" />}
+            >
+              New Request
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* Filter Tabs */}
@@ -196,11 +248,10 @@ const Materials = () => {
             <button
               key={status}
               onClick={() => setFilterStatus(status)}
-              className={`px-4 py-2 rounded-lg font-medium transition-colors whitespace-nowrap ${
-                filterStatus === status
-                  ? 'bg-primary-600 text-white'
-                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-              }`}
+              className={`px-4 py-2 rounded-lg font-medium transition-colors whitespace-nowrap ${filterStatus === status
+                ? 'bg-primary-600 text-white'
+                : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                }`}
             >
               {status.charAt(0).toUpperCase() + status.slice(1)}
             </button>
@@ -220,99 +271,107 @@ const Materials = () => {
             </CardContent>
           </Card>
         ) : (
-          filteredRequests.map((request) => (
-            <Card key={request.id} hover>
-              <div className="flex items-start justify-between mb-4">
-                <div className="flex-1">
-                  <h3 className="font-semibold text-gray-900">{request.projectName}</h3>
-                  <p className="text-sm text-gray-600 mt-1">
-                    Requested by {request.requestedBy} • {formatDate(request.requestDate, 'date')}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <StatusBadge status={request.status} />
-                  {!request.synced && <Badge variant="warning">Offline</Badge>}
-                </div>
-              </div>
+          filteredRequests.map((request) => {
+            const projectName = getProp(request, 'project_name', 'projectName');
+            const requestedBy = getProp(request, 'requested_by', 'requestedBy');
+            const requestDate = getProp(request, 'request_date', 'requestDate');
+            const estimatedCost = getProp(request, 'estimated_cost', 'estimatedCost');
+            const requiredBy = getProp(request, 'required_by', 'requiredBy');
+            const approvedBy = getProp(request, 'approved_by', 'approvedBy');
 
-              {/* Items Table */}
-              <div className="overflow-x-auto mb-4">
-                <table className="w-full text-sm">
-                  <thead className="bg-gray-50">
-                    <tr>
-                      <th className="text-left py-2 px-3 font-medium text-gray-700">Item</th>
-                      <th className="text-left py-2 px-3 font-medium text-gray-700">Quantity</th>
-                      <th className="text-left py-2 px-3 font-medium text-gray-700">Unit</th>
-                      <th className="text-left py-2 px-3 font-medium text-gray-700">Urgency</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {request.items.map((item, index) => (
-                      <tr key={index} className="border-t border-gray-100">
-                        <td className="py-2 px-3 text-gray-900">{item.name}</td>
-                        <td className="py-2 px-3 text-gray-900">{item.quantity}</td>
-                        <td className="py-2 px-3 text-gray-600">{item.unit}</td>
-                        <td className="py-2 px-3">
-                          <Badge variant={
-                            item.urgency === 'high' ? 'danger' :
-                            item.urgency === 'medium' ? 'warning' : 'default'
-                          }>
-                            {item.urgency}
-                          </Badge>
-                        </td>
+            return (
+              <Card key={request.id} hover>
+                <div className="flex items-start justify-between mb-4">
+                  <div className="flex-1">
+                    <h3 className="font-semibold text-gray-900">{projectName}</h3>
+                    <p className="text-sm text-gray-600 mt-1">
+                      Requested by {requestedBy} • {formatDate(requestDate, 'date')}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <StatusBadge status={request.status} />
+                  </div>
+                </div>
+
+                {/* Items Table */}
+                <div className="overflow-x-auto mb-4">
+                  <table className="w-full text-sm">
+                    <thead className="bg-gray-50">
+                      <tr>
+                        <th className="text-left py-2 px-3 font-medium text-gray-700">Item</th>
+                        <th className="text-left py-2 px-3 font-medium text-gray-700">Quantity</th>
+                        <th className="text-left py-2 px-3 font-medium text-gray-700">Unit</th>
+                        <th className="text-left py-2 px-3 font-medium text-gray-700">Urgency</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody>
+                      {(request.items || []).map((item, index) => (
+                        <tr key={index} className="border-t border-gray-100">
+                          <td className="py-2 px-3 text-gray-900">{item.name}</td>
+                          <td className="py-2 px-3 text-gray-900">{item.quantity}</td>
+                          <td className="py-2 px-3 text-gray-600">{item.unit}</td>
+                          <td className="py-2 px-3">
+                            <Badge variant={
+                              item.urgency === 'high' ? 'danger' :
+                                item.urgency === 'medium' ? 'warning' : 'default'
+                            }>
+                              {item.urgency}
+                            </Badge>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
-                <div>
-                  <p className="text-sm text-gray-600">Estimated Cost</p>
-                  <p className="text-lg font-semibold text-gray-900">
-                    {formatCurrency(request.estimatedCost)}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-sm text-gray-600">Required By</p>
-                  <p className="text-sm font-medium text-gray-900">{formatDate(request.requiredBy, 'date')}</p>
-                </div>
-                {request.approvedBy && (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
                   <div>
-                    <p className="text-sm text-gray-600">Approved By</p>
-                    <p className="text-sm font-medium text-gray-900">{request.approvedBy}</p>
+                    <p className="text-sm text-gray-600">Estimated Cost</p>
+                    <p className="text-lg font-semibold text-gray-900">
+                      {formatCurrency(estimatedCost)}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-sm text-gray-600">Required By</p>
+                    <p className="text-sm font-medium text-gray-900">{formatDate(requiredBy, 'date')}</p>
+                  </div>
+                  {approvedBy && (
+                    <div>
+                      <p className="text-sm text-gray-600">Approved By</p>
+                      <p className="text-sm font-medium text-gray-900">{approvedBy}</p>
+                    </div>
+                  )}
+                </div>
+
+                {request.remarks && (
+                  <div className="mb-4">
+                    <p className="text-sm text-gray-600">Remarks</p>
+                    <p className="text-sm text-gray-900">{request.remarks}</p>
                   </div>
                 )}
-              </div>
 
-              {request.remarks && (
-                <div className="mb-4">
-                  <p className="text-sm text-gray-600">Remarks</p>
-                  <p className="text-sm text-gray-900">{request.remarks}</p>
-                </div>
-              )}
-
-              {/* Approval Buttons */}
-              {canApprove && request.status === 'pending' && (
-                <div className="flex gap-3 pt-4 border-t border-gray-200">
-                  <Button
-                    onClick={() => handleApproval(request.id, 'approved')}
-                    variant="success"
-                    icon={<CheckIcon className="w-4 h-4" />}
-                  >
-                    Approve
-                  </Button>
-                  <Button
-                    onClick={() => handleApproval(request.id, 'rejected', 'Rejected by ' + user.name)}
-                    variant="danger"
-                    icon={<XIcon className="w-4 h-4" />}
-                  >
-                    Reject
-                  </Button>
-                </div>
-              )}
-            </Card>
-          ))
+                {/* Approval Buttons */}
+                {canApprove && request.status === 'pending' && (
+                  <div className="flex gap-3 pt-4 border-t border-gray-200">
+                    <Button
+                      onClick={() => handleApproval(request.id, 'approved')}
+                      variant="success"
+                      icon={<CheckIcon className="w-4 h-4" />}
+                    >
+                      Approve
+                    </Button>
+                    <Button
+                      onClick={() => handleApproval(request.id, 'rejected', 'Rejected by ' + user.name)}
+                      variant="danger"
+                      icon={<XIcon className="w-4 h-4" />}
+                    >
+                      Reject
+                    </Button>
+                  </div>
+                )}
+              </Card>
+            );
+          })
         )}
       </div>
 
@@ -425,9 +484,9 @@ const Materials = () => {
               type="submit"
               variant="primary"
               fullWidth
-              disabled={loading}
+              disabled={submitting}
             >
-              {loading ? 'Submitting...' : 'Submit Request'}
+              {submitting ? 'Submitting...' : 'Submit Request'}
             </Button>
           </div>
         </form>

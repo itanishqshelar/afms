@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { storage } from '../utils/storage';
+import { api } from '../services/api';
 
 const AuthContext = createContext(null);
 
@@ -20,28 +21,73 @@ export const AuthProvider = ({ children }) => {
   useEffect(() => {
     const storedUser = storage.getUser();
     const token = storage.getToken();
-    
+
     if (storedUser && token) {
       setUser(storedUser);
       setIsAuthenticated(true);
     }
-    
+
     setLoading(false);
   }, []);
 
   const login = async (username, password, role) => {
     try {
-      // Mock login - in production, call actual API
+      // For Site Workers, validate against the workers table
+      if (role === 'Site Worker') {
+        try {
+          const worker = await api.workers.login(username, password);
+
+          if (worker) {
+            const userData = {
+              id: worker.id,
+              username: worker.username,
+              role: 'Site Worker',
+              name: worker.name,
+              email: worker.email || `${worker.username}@construction.com`,
+              phone: worker.phone,
+              projectId: worker.project_id,
+              avatar: null
+            };
+
+            const token = `worker-token-${Date.now()}`;
+
+            // Store in localStorage
+            storage.setUser(userData);
+            storage.setToken(token);
+
+            // Update state
+            setUser(userData);
+            setIsAuthenticated(true);
+
+            return { success: true, user: userData };
+          } else {
+            return { success: false, message: 'Invalid worker credentials. Please check your username and password.' };
+          }
+        } catch (dbError) {
+          console.warn('Database login failed, falling back to demo mode:', dbError);
+          // Fall through to demo mode if database is not available
+        }
+      }
+
+      // For other roles or fallback demo mode
       if (username && password && role) {
+        // Demo credentials check
+        const isDemoLogin = (username === 'demo' && password === 'demo123') ||
+          (password === 'demo123');
+
+        if (!isDemoLogin) {
+          return { success: false, message: 'Invalid credentials' };
+        }
+
         const userData = {
           id: `user-${Date.now()}`,
           username,
           role,
-          name: role === 'Site Worker' ? 'Site Worker' :
-                role === 'Site Engineer' ? 'Site Engineer' :
-                role === 'Project Manager' ? 'Project Manager' :
+          name: role === 'Site Worker' ? username :
+            role === 'Site Engineer' ? 'Site Engineer' :
+              role === 'Project Manager' ? 'Project Manager' :
                 role === 'Accounts' ? 'Accounts Manager' :
-                role === 'Owner' ? 'Owner' : 'User',
+                  role === 'Owner' ? 'Owner' : 'User',
           email: `${username}@construction.com`,
           avatar: null
         };
@@ -59,17 +105,17 @@ export const AuthProvider = ({ children }) => {
         return { success: true, user: userData };
       }
 
-      return { success: false, message: 'Invalid credentials' };
+      return { success: false, message: 'Please fill in all fields' };
     } catch (error) {
       console.error('Login error:', error);
-      return { success: false, message: 'Login failed' };
+      return { success: false, message: 'Login failed. Please try again.' };
     }
   };
 
   const logout = () => {
     // Clear storage
     storage.removeUser();
-    
+
     // Update state
     setUser(null);
     setIsAuthenticated(false);
@@ -98,3 +144,4 @@ export const AuthProvider = ({ children }) => {
 };
 
 export default AuthContext;
+

@@ -26,7 +26,7 @@ export const Layout = ({ children }) => {
   const getNavigationItems = () => {
     const baseItems = [
       { path: '/dashboard', label: 'Dashboard', icon: HomeIcon, roles: ['all'] },
-      { path: '/attendance', label: 'Attendance', icon: ClockIcon, roles: ['Site Worker', 'Site Engineer', 'Project Manager'] },
+      { path: '/attendance', label: 'Attendance', icon: ClockIcon, roles: ['Site Engineer', 'Project Manager'] },
       { path: '/dpr', label: 'Daily Report', icon: ClipboardIcon, roles: ['Site Engineer', 'Site Worker'] },
       { path: '/materials', label: 'Materials', icon: BoxIcon, roles: ['Site Engineer', 'Project Manager', 'Accounts'] },
       { path: '/projects', label: 'Projects', icon: FolderIcon, roles: ['Site Engineer', 'Project Manager', 'Owner'] },
@@ -75,7 +75,7 @@ export const Layout = ({ children }) => {
       <aside className={`
         fixed top-0 left-0 h-full bg-white shadow-lg z-50 w-64 transform transition-transform duration-300 ease-in-out
         ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full'}
-        lg:translate-x-0 lg:static lg:shadow-none
+        lg:translate-x-0 lg:shadow-none
       `}>
         {/* Sidebar Header */}
         <div className="p-4 border-b border-gray-200">

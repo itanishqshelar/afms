@@ -39,7 +39,7 @@ const Login = () => {
 
     try {
       const result = await login(formData.username, formData.password, formData.role);
-      
+
       if (result.success) {
         navigate('/dashboard', { replace: true });
       } else {
@@ -69,7 +69,7 @@ const Login = () => {
         {/* Login Card */}
         <div className="bg-white rounded-lg shadow-xl p-8">
           <h2 className="text-2xl font-bold text-gray-900 mb-6 text-center">Login</h2>
-          
+
           {error && (
             <div className="bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-lg mb-4 text-sm">
               {error}
@@ -127,10 +127,16 @@ const Login = () => {
           {/* Demo Info */}
           <div className="mt-6 pt-6 border-t border-gray-200">
             <p className="text-xs text-gray-500 text-center mb-2">Demo Credentials:</p>
-            <div className="text-xs text-gray-600 space-y-1">
-              <p className="text-center">Username: <span className="font-medium">demo</span></p>
-              <p className="text-center">Password: <span className="font-medium">demo123</span></p>
-              <p className="text-center text-gray-500">Select any role to continue</p>
+            <div className="text-xs text-gray-600 space-y-2">
+              <div className="bg-blue-50 p-2 rounded">
+                <p className="font-medium text-blue-800 mb-1">Site Workers:</p>
+                <p>Username: <span className="font-medium">ramesh</span>, <span className="font-medium">suresh</span>, <span className="font-medium">mahesh</span>, etc.</p>
+                <p>Password: <span className="font-medium">demo123</span></p>
+              </div>
+              <div className="bg-gray-50 p-2 rounded">
+                <p className="font-medium text-gray-700 mb-1">Other Roles:</p>
+                <p>Username: <span className="font-medium">demo</span> | Password: <span className="font-medium">demo123</span></p>
+              </div>
             </div>
           </div>
         </div>
