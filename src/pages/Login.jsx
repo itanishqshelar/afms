@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../components/context/AuthContext';
 import { Input, Select } from '../components/ui/Input';
 import Button from '../components/ui/Button';
 import { UserIcon } from '../components/ui/Icons';

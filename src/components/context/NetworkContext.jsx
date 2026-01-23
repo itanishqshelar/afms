@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { addNetworkListener, removeNetworkListener, isOnline as checkOnlineStatus } from '../utils/network';
+import { addNetworkListener, removeNetworkListener, isOnline as checkOnlineStatus } from '../../utils/network';
 
 const NetworkContext = createContext(null);
 

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../components/context/AuthContext';
 import { Card, CardTitle, CardContent } from '../components/ui/Card';
 import { Badge, StatusBadge } from '../components/ui/Badge';
 import { Loader } from '../components/ui/Loader';

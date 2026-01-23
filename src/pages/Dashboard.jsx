@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { useAuth } from '../context/AuthContext';
-import { useNetwork } from '../context/NetworkContext';
+import { useAuth } from '../components/context/AuthContext';
+import { useNetwork } from '../components/context/NetworkContext';
 import { Card, CardTitle, CardContent } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import ProgressBar from '../components/ui/ProgressBar';

@@ -1,5 +1,5 @@
 import React from 'react';
-import { useNetwork } from '../../context/NetworkContext';
+import { useNetwork } from '../context/NetworkContext';
 
 export const OfflineBanner = () => {
   const { isOnline, pendingSyncCount } = useNetwork();

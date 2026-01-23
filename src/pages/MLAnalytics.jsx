@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../components/context/AuthContext';
 import { Card, CardTitle, CardContent } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import DelayRiskPredictor from '../components/ml/DelayRiskPredictor';
@@ -10,16 +10,16 @@ const MLAnalytics = () => {
   const [activeTab, setActiveTab] = useState('delay');
 
   const tabs = [
-    { 
-      id: 'delay', 
-      label: 'Delay Risk Predictor', 
+    {
+      id: 'delay',
+      label: 'Delay Risk Predictor',
       icon: '⚠️',
       description: 'Predict project delays before they happen',
       color: 'bg-blue-500'
     },
-    { 
-      id: 'material', 
-      label: 'Material Anomaly Detector', 
+    {
+      id: 'material',
+      label: 'Material Anomaly Detector',
       icon: '📦',
       description: 'Detect suspicious material usage patterns',
       color: 'bg-orange-500'
@@ -92,10 +92,9 @@ const MLAnalytics = () => {
                 onClick={() => setActiveTab(tab.id)}
                 className={`
                   flex-1 py-4 px-6 text-center font-medium text-sm transition-colors border-b-2
-                  ${
-                    activeTab === tab.id
-                      ? 'border-primary-500 text-primary-600 bg-primary-50'
-                      : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                  ${activeTab === tab.id
+                    ? 'border-primary-500 text-primary-600 bg-primary-50'
+                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
                   }
                 `}
               >
@@ -193,7 +192,7 @@ const MLAnalytics = () => {
           <div className="flex-1">
             <h3 className="text-sm font-medium text-blue-800">ML Models Information</h3>
             <p className="mt-1 text-sm text-blue-700">
-              These models are trained on construction site data and provide real-time predictions. 
+              These models are trained on construction site data and provide real-time predictions.
               For best results, ensure all input fields are filled accurately with current project data.
             </p>
           </div>

@@ -1,7 +1,7 @@
 import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { AuthProvider } from './context/AuthContext';
-import { NetworkProvider } from './context/NetworkContext';
+import { AuthProvider } from './components/context/AuthContext';
+import { NetworkProvider } from './components/context/NetworkContext';
 import { ProtectedRoute } from './components/layout/ProtectedRoute';
 import Layout from './components/layout/Layout';
 

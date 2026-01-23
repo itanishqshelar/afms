@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
-import { useNetwork } from '../context/NetworkContext';
+import { useAuth } from '../components/context/AuthContext';
+import { useNetwork } from '../components/context/NetworkContext';
 import { Card, CardTitle, CardContent } from '../components/ui/Card';
 import { Input, Select, Textarea } from '../components/ui/Input';
 import Button from '../components/ui/Button';
