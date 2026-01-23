@@ -15,6 +15,7 @@ import {
   BrainIcon
 } from '../ui/Icons';
 import OfflineBanner from '../ui/OfflineBanner';
+import PWAInstallPrompt from './PWAInstallPrompt';
 
 export const Layout = ({ children }) => {
   const { user, logout } = useAuth();
@@ -151,6 +152,9 @@ export const Layout = ({ children }) => {
           {children}
         </div>
       </main>
+
+      {/* PWA Install Prompt */}
+      <PWAInstallPrompt />
     </div>
   );
 };

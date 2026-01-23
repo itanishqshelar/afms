@@ -12,7 +12,7 @@ import { BoxIcon, PlusIcon, CheckIcon, XIcon, AlertIcon, WarehouseIcon } from '.
 import { formatDate, formatCurrency, generateId } from '../utils/helpers';
 import { api } from '../services/api';
 // Fallback to mock data
-import { mockProjects, mockMaterialRequests } from '../data/mockData';
+import { mockProjects, mockMaterialRequests, mockInvoices } from '../data/mockData';
 
 const Materials = () => {
   const { user } = useAuth();
@@ -154,6 +154,56 @@ const Materials = () => {
   const handleApproval = async (requestId, status, remarks = '') => {
     try {
       console.log('handleApproval called:', { requestId, status, usingMockData });
+
+      if (status === 'approved') {
+        const request = materialRequests.find(r => r.id === requestId);
+        if (request) {
+          // Calculate Invoice Details
+          const items = request.items || [];
+          const subtotal = items.reduce((sum, item) => {
+            // Assuming a default rate if not provided, or extracting from estimated cost
+            // For now using a mock rate of 1000 as used in estimation if no rate exists
+            const rate = item.rate || 1000;
+            return sum + (parseFloat(item.quantity) || 0) * rate;
+          }, 0);
+
+          const gstRate = 0.18;
+          const gstAmount = subtotal * gstRate;
+          const totalAmount = subtotal + gstAmount;
+
+          const invoiceData = {
+            invoice_number: `INV-${Date.now()}`,
+            project_id: request.project_id || request.projectId,
+            project_name: request.project_name || request.projectName,
+            client_name: 'Client Name (Auto)', // In a real app, fetch from project details
+            issue_date: new Date().toISOString().split('T')[0],
+            due_date: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0], // 30 days due
+            items: items.map(item => ({
+              description: item.name,
+              quantity: item.quantity,
+              unit: item.unit,
+              rate: item.rate || 1000,
+              amount: (parseFloat(item.quantity) || 0) * (item.rate || 1000)
+            })),
+            subtotal: subtotal,
+            gst: gstAmount,
+            total: totalAmount,
+            status: 'pending',
+            created_at: new Date().toISOString()
+          };
+
+          if (usingMockData) {
+            console.log('Generating mock invoice:', invoiceData);
+            // In a real mock scenario we'd push to mockInvoices, but here we just log or simulated it.
+            // If we had access to setInvoices from a context or similar, we'd update it. 
+            // For this local component state, we can't update Invoices page state directly without a global store.
+            // However, for the purpose of the demo flow, we'll assume the API call handled it or we alert.
+            alert('Mock Invoice Generated: ' + invoiceData.invoice_number);
+          } else {
+            await api.invoices.create(invoiceData);
+          }
+        }
+      }
 
       if (usingMockData) {
         // Update local state only - using functional update to avoid stale closure

@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import { jsPDF } from 'jspdf';
+import autoTable from 'jspdf-autotable';
 import { Card, CardTitle, CardContent } from '../components/ui/Card';
 import { Badge, StatusBadge } from '../components/ui/Badge';
 import { Loader } from '../components/ui/Loader';
@@ -44,8 +46,99 @@ const Invoices = () => {
     : invoices.filter(inv => inv.status === filterStatus);
 
   const handleDownloadPDF = (invoice) => {
-    const invoiceNumber = getProp(invoice, 'invoice_number', 'invoiceNumber');
-    alert(`PDF download for invoice ${invoiceNumber} (Mock action)`);
+    try {
+      const doc = new jsPDF();
+
+      const invoiceNumber = getProp(invoice, 'invoice_number', 'invoiceNumber');
+      const projectName = getProp(invoice, 'project_name', 'projectName');
+      const clientName = getProp(invoice, 'client_name', 'clientName');
+      const issueDate = formatDate(getProp(invoice, 'issue_date', 'issueDate'), 'date');
+      const dueDate = formatDate(getProp(invoice, 'due_date', 'dueDate'), 'date');
+      const items = invoice.items || [];
+      const subtotal = formatCurrency(invoice.subtotal);
+      const gst = formatCurrency(invoice.gst);
+      const total = formatCurrency(invoice.total);
+
+      // Header
+      doc.setFontSize(22);
+      doc.setTextColor(41, 128, 185);
+      doc.text('INVOICE', 14, 22);
+
+      doc.setFontSize(10);
+      doc.setTextColor(100);
+      doc.text('Construction Field Management', 14, 30);
+      doc.text('123 Construction Ave, City, State 12345', 14, 35);
+      doc.text('Email: billing@company.com', 14, 40);
+
+      // Invoice Details
+      doc.setFontSize(10);
+      doc.setTextColor(0);
+      doc.text(`Invoice #: ${invoiceNumber}`, 140, 30);
+      doc.text(`Date: ${issueDate}`, 140, 35);
+      doc.text(`Due Date: ${dueDate}`, 140, 40);
+
+      // Bill To
+      doc.text('Bill To:', 14, 55);
+      doc.setFontSize(12);
+      doc.text(clientName || 'Client Name', 14, 62);
+      doc.setFontSize(10);
+      doc.text(projectName || 'Project Name', 14, 68);
+
+      // Table
+      const tableColumn = ["Description", "Quantity", "Unit", "Rate", "Amount"];
+      const tableRows = [];
+
+      items.forEach(item => {
+        const itemData = [
+          item.description,
+          item.quantity,
+          item.unit,
+          formatCurrency(item.rate || 0),
+          formatCurrency(item.amount || 0)
+        ];
+        tableRows.push(itemData);
+      });
+
+      autoTable(doc, {
+        head: [tableColumn],
+        body: tableRows,
+        startY: 75,
+        theme: 'grid',
+        headStyles: { fillColor: [41, 128, 185] },
+        columnStyles: {
+          0: { cellWidth: 80 },
+          1: { halign: 'center' },
+          2: { halign: 'center' },
+          3: { halign: 'right' },
+          4: { halign: 'right' }
+        }
+      });
+
+      // Totals
+      // @ts-ignore
+      const finalY = (doc).lastAutoTable.finalY + 10;
+
+      doc.text(`Subtotal:`, 140, finalY);
+      doc.text(`${subtotal}`, 180, finalY, { align: 'right' });
+
+      doc.text(`GST (18%):`, 140, finalY + 5);
+      doc.text(`${gst}`, 180, finalY + 5, { align: 'right' });
+
+      doc.setFontSize(12);
+      doc.setFont(undefined, 'bold');
+      doc.text(`Total:`, 140, finalY + 12);
+      doc.text(`${total}`, 180, finalY + 12, { align: 'right' });
+
+      // Footer
+      doc.setFontSize(10);
+      doc.setFont(undefined, 'normal');
+      doc.text('Thank you for your business!', 14, finalY + 30);
+
+      doc.save(`${invoiceNumber}.pdf`);
+    } catch (err) {
+      console.error('PDF Generation Error:', err);
+      alert('Failed to generate PDF: ' + err.message);
+    }
   };
 
   if (loading) {
@@ -79,8 +172,8 @@ const Invoices = () => {
               key={status}
               onClick={() => setFilterStatus(status)}
               className={`px-4 py-2 rounded-lg font-medium transition-colors whitespace-nowrap ${filterStatus === status
-                  ? 'bg-primary-600 text-white'
-                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                ? 'bg-primary-600 text-white'
+                : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                 }`}
             >
               {status.charAt(0).toUpperCase() + status.slice(1)}

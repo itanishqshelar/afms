@@ -40,6 +40,10 @@ const Dashboard = () => {
   const [attendanceError, setAttendanceError] = useState('');
   const [todayAttendance, setTodayAttendance] = useState(null);
 
+  // Worker assignment info
+  const [workerInfo, setWorkerInfo] = useState(null);
+  const [assignedProject, setAssignedProject] = useState(null);
+
   const isSiteWorker = user?.role === 'Site Worker';
 
   // Fetch dashboard data
@@ -96,7 +100,11 @@ const Dashboard = () => {
   // Load attendance data for Site Workers
   const loadAttendanceData = async () => {
     try {
-      const attendanceData = await api.attendance.getAll();
+      const [attendanceData, workersData, projectsData] = await Promise.all([
+        api.attendance.getAll(),
+        api.workers.getAll(),
+        api.projects.getAll()
+      ]);
 
       const today = new Date().toISOString().split('T')[0];
       const userRecords = attendanceData.filter(r =>
@@ -113,9 +121,26 @@ const Dashboard = () => {
         setIsCheckedIn(!todayRecord.check_out);
       }
 
+      // Find worker info by username or name
+      const workerData = workersData?.find(w =>
+        w.username === user.username ||
+        w.name === user.name ||
+        w.id === user.id
+      );
+
+      if (workerData) {
+        setWorkerInfo(workerData);
+
+        // Find assigned project
+        if (workerData.project_id && projectsData) {
+          const project = projectsData.find(p => p.id === workerData.project_id);
+          setAssignedProject(project || null);
+        }
+      }
+
       setUsingMockData(false);
     } catch (err) {
-      console.warn('Failed to fetch attendance from Supabase, using mock data:', err);
+      console.warn('Failed to fetch from Supabase, using mock data:', err);
 
       const today = new Date().toISOString().split('T')[0];
       const userRecords = mockAttendance.filter(r =>
@@ -131,6 +156,18 @@ const Dashboard = () => {
         setTodayAttendance(todayRecord);
         setIsCheckedIn(!todayRecord.checkOut);
       }
+
+      // Mock worker data
+      setWorkerInfo({
+        id: user.id,
+        name: user.name,
+        project_id: 'proj-1',
+        daily_task: 'Foundation excavation work'
+      });
+
+      // Mock assigned project
+      const mockProject = mockProjects.find(p => p.id === 'proj-1');
+      setAssignedProject(mockProject || null);
 
       setUsingMockData(true);
     }
@@ -157,26 +194,15 @@ const Dashboard = () => {
     const position = await getCurrentPosition();
     if (!position) return;
 
-    const projectLocation = mockSiteLocations['proj-1'];
-    const isInGeofence = geolocation.isWithinGeofence(
-      position.latitude,
-      position.longitude,
-      projectLocation.lat,
-      projectLocation.lon,
-      projectLocation.radius
-    );
-
-    if (!isInGeofence) {
-      setAttendanceError('You are not within the project site boundary. Please move closer to the site.');
-      return;
-    }
+    // Geofence check removed - workers can check in from any location
+    // Location will still be tracked and visible on admin dashboard
 
     try {
       const attendanceData = {
         user_id: user.id,
         user_name: user.name,
         role: user.role,
-        project_id: '11111111-1111-1111-1111-111111111111',
+        project_id: workerInfo?.project_id || '11111111-1111-1111-1111-111111111111',
         location: {
           lat: position.latitude,
           lon: position.longitude,
@@ -195,10 +221,47 @@ const Dashboard = () => {
         };
         setTodayAttendance(newRecord);
         setIsCheckedIn(true);
+
+        // Update mock worker location
+        if (workerInfo) {
+          setWorkerInfo(prev => ({
+            ...prev,
+            current_location: {
+              lat: position.latitude,
+              lon: position.longitude,
+              accuracy: position.accuracy
+            },
+            location_updated_at: new Date().toISOString()
+          }));
+        }
       } else {
         const result = await api.attendance.checkIn(attendanceData);
         setTodayAttendance(result);
         setIsCheckedIn(true);
+
+        // Push location to workers table
+        if (workerInfo?.id) {
+          try {
+            await api.workers.updateLocation(workerInfo.id, {
+              lat: position.latitude,
+              lon: position.longitude,
+              accuracy: position.accuracy
+            });
+
+            // Update local state
+            setWorkerInfo(prev => ({
+              ...prev,
+              current_location: {
+                lat: position.latitude,
+                lon: position.longitude,
+                accuracy: position.accuracy
+              },
+              location_updated_at: new Date().toISOString()
+            }));
+          } catch (locErr) {
+            console.warn('Failed to update worker location:', locErr);
+          }
+        }
       }
 
       setAttendanceError('');
@@ -304,7 +367,7 @@ const Dashboard = () => {
         {/* Welcome Section */}
         <div>
           <h1 className="text-2xl md:text-3xl font-bold text-gray-900">
-            Welcome back, {user?.name}! 👋
+            Welcome back, {user?.name}!
           </h1>
           <p className="text-gray-600 mt-1">
             Mark your attendance and manage your tasks.
@@ -319,6 +382,52 @@ const Dashboard = () => {
             )}
           </div>
         </div>
+
+        {/* Assigned Project & Daily Task Card */}
+        <Card>
+          <CardContent>
+            <div className="space-y-4">
+              {/* Assigned Project */}
+              <div className="flex items-start gap-3 p-4 bg-gradient-to-r from-blue-50 to-indigo-50 rounded-lg border border-blue-100">
+                <div className="w-10 h-10 bg-blue-500 rounded-lg flex items-center justify-center flex-shrink-0">
+                  <FolderIcon className="w-5 h-5 text-white" />
+                </div>
+                <div className="flex-1">
+                  <p className="text-xs font-medium text-blue-600 uppercase tracking-wide">Assigned Project</p>
+                  {assignedProject ? (
+                    <>
+                      <h3 className="text-lg font-bold text-gray-900 mt-1">{assignedProject.name}</h3>
+                      <p className="text-sm text-gray-600">{assignedProject.location}</p>
+                      <div className="flex items-center gap-3 mt-2">
+                        <Badge variant="info">{assignedProject.progress}% Complete</Badge>
+                        <Badge variant="success">{assignedProject.status}</Badge>
+                      </div>
+                    </>
+                  ) : (
+                    <p className="text-gray-500 mt-1">No project assigned yet</p>
+                  )}
+                </div>
+              </div>
+
+              {/* Daily Task */}
+              <div className="flex items-start gap-3 p-4 bg-gradient-to-r from-amber-50 to-orange-50 rounded-lg border border-amber-100">
+                <div className="w-10 h-10 bg-amber-500 rounded-lg flex items-center justify-center flex-shrink-0">
+                  <ClockIcon className="w-5 h-5 text-white" />
+                </div>
+                <div className="flex-1">
+                  <p className="text-xs font-medium text-amber-600 uppercase tracking-wide">Today's Task</p>
+                  {workerInfo?.daily_task ? (
+                    <div className="mt-1">
+                      <p className="text-gray-900 font-medium whitespace-pre-wrap">{workerInfo.daily_task}</p>
+                    </div>
+                  ) : (
+                    <p className="text-gray-500 mt-1">No task assigned for today</p>
+                  )}
+                </div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
 
         {/* Quick Actions - Above Attendance */}
         <Card>
@@ -474,7 +583,7 @@ const Dashboard = () => {
       {/* Welcome Section */}
       <div>
         <h1 className="text-2xl md:text-3xl font-bold text-gray-900">
-          Welcome back, {user?.name}! 👋
+          Welcome back, {user?.name}!
         </h1>
         <p className="text-gray-600 mt-1">
           Here's what's happening with your projects today.

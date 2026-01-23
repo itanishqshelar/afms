@@ -32,9 +32,36 @@ const Attendance = () => {
   const [allAttendance, setAllAttendance] = useState([]);
   const [allDprs, setAllDprs] = useState([]);
   const [projects, setProjects] = useState([]);
+  const [activeProjects, setActiveProjects] = useState([]);
   const [selectedWorker, setSelectedWorker] = useState(null);
   const [isDprModalOpen, setIsDprModalOpen] = useState(false);
   const [workerDprs, setWorkerDprs] = useState([]);
+  const [assigningWorker, setAssigningWorker] = useState(null);
+  const [assignmentSuccess, setAssignmentSuccess] = useState('');
+
+  // States for Task Assignment
+  const [isTaskModalOpen, setIsTaskModalOpen] = useState(false);
+  const [taskWorker, setTaskWorker] = useState(null);
+  const [currentTask, setCurrentTask] = useState('');
+  const [savingTask, setSavingTask] = useState(false);
+
+  // Predefined tasks for quick selection
+  const predefinedTasks = [
+    'Foundation excavation work',
+    'Concrete pouring',
+    'Steel reinforcement installation',
+    'Formwork setup',
+    'Brick masonry work',
+    'Plastering work',
+    'Electrical wiring',
+    'Plumbing installation',
+    'Waterproofing work',
+    'Site cleaning and preparation',
+    'Material loading/unloading',
+    'Quality inspection',
+    'Safety equipment check',
+    'Equipment maintenance'
+  ];
 
   useEffect(() => {
     if (isProjectManager) {
@@ -119,10 +146,16 @@ const Attendance = () => {
         projectsData = mockProjects;
       }
 
+      // Filter active projects for assignment dropdown
+      const activeProjectsList = projectsData.filter(p =>
+        p.status === 'active' || p.status === 'Active'
+      );
+
       setWorkers(workersData);
       setAllAttendance(attendanceData);
       setAllDprs(dprsData);
       setProjects(projectsData);
+      setActiveProjects(activeProjectsList);
       setUsingMockData(!attendanceData || attendanceData === mockAttendanceData);
     } finally {
       setLoading(false);
@@ -321,6 +354,95 @@ const Attendance = () => {
     setIsDprModalOpen(true);
   };
 
+  const handleProjectAssignment = async (workerId, projectId) => {
+    setAssigningWorker(workerId);
+    setAssignmentSuccess('');
+    setError('');
+
+    try {
+      if (usingMockData) {
+        // Update local state for mock data
+        setWorkers(prev => prev.map(w =>
+          w.id === workerId ? { ...w, project_id: projectId || null } : w
+        ));
+        setAssignmentSuccess(`Project assignment updated successfully!`);
+      } else {
+        // Update in Supabase
+        await api.workers.assignProject(workerId, projectId || null);
+
+        // Refresh workers data
+        const updatedWorkers = await api.workers.getAll();
+        if (updatedWorkers && updatedWorkers.length > 0) {
+          setWorkers(updatedWorkers);
+        }
+        setAssignmentSuccess(`Project assignment saved to database!`);
+      }
+
+      // Clear success message after 3 seconds
+      setTimeout(() => setAssignmentSuccess(''), 3000);
+    } catch (err) {
+      console.error('Failed to assign project:', err);
+      setError('Failed to update project assignment. Please try again.');
+    } finally {
+      setAssigningWorker(null);
+    }
+  };
+
+  // Open task modal for a worker
+  const openTaskModal = (worker) => {
+    setTaskWorker(worker);
+    setCurrentTask(worker.daily_task || '');
+    setIsTaskModalOpen(true);
+  };
+
+  // Save daily task
+  const handleTaskSave = async () => {
+    if (!taskWorker) return;
+
+    setSavingTask(true);
+    setError('');
+
+    try {
+      if (usingMockData) {
+        // Update local state for mock data
+        setWorkers(prev => prev.map(w =>
+          w.id === taskWorker.id ? { ...w, daily_task: currentTask } : w
+        ));
+        setAssignmentSuccess('Daily task saved successfully!');
+      } else {
+        // Update in Supabase
+        await api.workers.update(taskWorker.id, {
+          daily_task: currentTask,
+          updated_at: new Date().toISOString()
+        });
+
+        // Refresh workers data
+        const updatedWorkers = await api.workers.getAll();
+        if (updatedWorkers && updatedWorkers.length > 0) {
+          setWorkers(updatedWorkers);
+        }
+        setAssignmentSuccess('Daily task saved to database!');
+      }
+
+      setIsTaskModalOpen(false);
+      setTaskWorker(null);
+      setCurrentTask('');
+
+      // Clear success message after 3 seconds
+      setTimeout(() => setAssignmentSuccess(''), 3000);
+    } catch (err) {
+      console.error('Failed to save task:', err);
+      setError('Failed to save daily task. Please try again.');
+    } finally {
+      setSavingTask(false);
+    }
+  };
+
+  // Handle quick task selection
+  const handleQuickTask = (task) => {
+    setCurrentTask(prev => prev ? `${prev}\n${task}` : task);
+  };
+
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
@@ -348,6 +470,19 @@ const Attendance = () => {
             <Badge variant="warning">Demo Data</Badge>
           )}
         </div>
+
+        {/* Success/Error Messages */}
+        {assignmentSuccess && (
+          <div className="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-lg flex items-center gap-2">
+            <CheckIcon className="w-5 h-5 text-green-600" />
+            {assignmentSuccess}
+          </div>
+        )}
+        {error && (
+          <div className="bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-lg">
+            {error}
+          </div>
+        )}
 
         {/* Summary Cards */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -396,6 +531,7 @@ const Attendance = () => {
                   <tr className="border-b border-gray-200">
                     <th className="text-left py-3 px-4 text-sm font-medium text-gray-700">Worker Name</th>
                     <th className="text-left py-3 px-4 text-sm font-medium text-gray-700">Assigned Project</th>
+                    <th className="text-left py-3 px-4 text-sm font-medium text-gray-700">Daily Task</th>
                     <th className="text-left py-3 px-4 text-sm font-medium text-gray-700">Status</th>
                     <th className="text-left py-3 px-4 text-sm font-medium text-gray-700">Check-in Time</th>
                     <th className="text-left py-3 px-4 text-sm font-medium text-gray-700">DPRs</th>
@@ -424,10 +560,49 @@ const Attendance = () => {
                         </td>
                         <td className="py-3 px-4">
                           <div className="flex items-center gap-2">
-                            <FolderIcon className="w-4 h-4 text-gray-400" />
-                            <span className="text-sm text-gray-700">
-                              {worker.project_id ? getProjectName(worker.project_id) : 'Unassigned'}
-                            </span>
+                            <FolderIcon className="w-4 h-4 text-gray-400 flex-shrink-0" />
+                            <select
+                              value={worker.project_id || ''}
+                              onChange={(e) => handleProjectAssignment(worker.id, e.target.value)}
+                              disabled={assigningWorker === worker.id}
+                              className="text-sm border border-gray-300 rounded-lg px-2 py-1.5 bg-white focus:ring-2 focus:ring-primary-500 focus:border-primary-500 disabled:bg-gray-100 disabled:cursor-wait min-w-[180px]"
+                            >
+                              <option value="">-- Unassigned --</option>
+                              {activeProjects.map((project) => (
+                                <option key={project.id} value={project.id}>
+                                  {project.name}
+                                </option>
+                              ))}
+                            </select>
+                            {assigningWorker === worker.id && (
+                              <Loader className="w-4 h-4" />
+                            )}
+                          </div>
+                        </td>
+                        <td className="py-3 px-4">
+                          <div className="flex items-center gap-2">
+                            <Button
+                              onClick={() => openTaskModal(worker)}
+                              variant="outline"
+                              size="sm"
+                              className="!py-1 !px-2"
+                            >
+                              📝 Note
+                            </Button>
+                            {worker.current_location ? (
+                              <div className="flex items-center gap-1">
+                                {/* Fresh location indicator (updated within 30 mins) */}
+                                {worker.location_updated_at &&
+                                  (new Date() - new Date(worker.location_updated_at)) < 30 * 60 * 1000 && (
+                                    <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse" title="Location recently updated"></span>
+                                  )}
+                                <span className="text-xs text-gray-600" title={`Updated: ${worker.location_updated_at ? new Date(worker.location_updated_at).toLocaleString() : 'N/A'}`}>
+                                  📍 {worker.current_location.lat?.toFixed(4)}, {worker.current_location.lon?.toFixed(4)}
+                                </span>
+                              </div>
+                            ) : (
+                              <span className="text-xs text-gray-400">📍 Unknown</span>
+                            )}
                           </div>
                         </td>
                         <td className="py-3 px-4">
@@ -555,6 +730,81 @@ const Attendance = () => {
                 </Card>
               ))
             )}
+          </div>
+        </Modal>
+
+        {/* Task Assignment Modal */}
+        <Modal
+          isOpen={isTaskModalOpen}
+          onClose={() => {
+            setIsTaskModalOpen(false);
+            setTaskWorker(null);
+            setCurrentTask('');
+          }}
+          title={`Assign Daily Task - ${taskWorker?.name}`}
+          size="md"
+        >
+          <div className="space-y-4">
+            {/* Quick Task Selection */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Quick Select Task
+              </label>
+              <select
+                onChange={(e) => {
+                  if (e.target.value) {
+                    handleQuickTask(e.target.value);
+                    e.target.value = '';
+                  }
+                }}
+                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+              >
+                <option value="">-- Select a predefined task --</option>
+                {predefinedTasks.map((task, index) => (
+                  <option key={index} value={task}>
+                    {task}
+                  </option>
+                ))}
+              </select>
+              <p className="text-xs text-gray-500 mt-1">
+                Select to add to the task description below
+              </p>
+            </div>
+
+            {/* Custom Task Input */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Task Description
+              </label>
+              <textarea
+                value={currentTask}
+                onChange={(e) => setCurrentTask(e.target.value)}
+                placeholder="Enter the daily task for this worker..."
+                rows={4}
+                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary-500 focus:border-primary-500 resize-none"
+              />
+            </div>
+
+            {/* Action Buttons */}
+            <div className="flex justify-end gap-3 pt-2">
+              <Button
+                onClick={() => {
+                  setIsTaskModalOpen(false);
+                  setTaskWorker(null);
+                  setCurrentTask('');
+                }}
+                variant="outline"
+              >
+                Cancel
+              </Button>
+              <Button
+                onClick={handleTaskSave}
+                disabled={savingTask}
+                variant="primary"
+              >
+                {savingTask ? 'Saving...' : 'Save Task'}
+              </Button>
+            </div>
           </div>
         </Modal>
       </div>
