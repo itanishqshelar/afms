@@ -16,6 +16,7 @@ import {
   LocationIcon,
   ShieldCheckIcon
 } from '../components/ui/Icons';
+import { WorkerQRCode } from '../components/ui/WorkerQRCode';
 import { api } from '../services/api';
 import { geolocation } from '../utils/geolocation';
 import { formatTime, formatDate } from '../utils/helpers';
@@ -452,6 +453,49 @@ const Dashboard = () => {
             <span className="text-sm font-semibold text-gray-700">View Projects</span>
           </button>
         </div>
+
+        {/* Worker QR Code Card - For Tool Checkout */}
+        {isWorker && workerInfo && (
+          <Card className="border-2 border-orange-200 bg-gradient-to-br from-orange-50 to-amber-50">
+            <CardContent>
+              <div className="flex flex-col md:flex-row items-center gap-6 py-4">
+                <div className="flex-shrink-0">
+                  <WorkerQRCode 
+                    worker={{
+                      id: workerInfo.id || user.id,
+                      name: workerInfo.name || user.name,
+                      username: workerInfo.username || user.username
+                    }}
+                    size="lg"
+                    showFullscreen={true}
+                  />
+                </div>
+                <div className="flex-1 text-center md:text-left">
+                  <h3 className="text-lg font-bold text-gray-900 flex items-center justify-center md:justify-start gap-2">
+                    <svg className="w-5 h-5 text-orange-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z" />
+                    </svg>
+                    My Tool Checkout QR
+                  </h3>
+                  <p className="text-sm text-gray-600 mt-2">
+                    Show this QR code to your Site Engineer when borrowing or returning tools. 
+                    This links tools to your account for accountability.
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-2 justify-center md:justify-start">
+                    <span className="inline-flex items-center gap-1 px-3 py-1 bg-orange-100 text-orange-700 rounded-full text-xs font-medium">
+                      <ShieldCheckIcon className="w-3 h-3" />
+                      Verified Identity
+                    </span>
+                    <span className="inline-flex items-center gap-1 px-3 py-1 bg-green-100 text-green-700 rounded-full text-xs font-medium">
+                      <CheckIcon className="w-3 h-3" />
+                      Tool Accountability
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
         {/* GPS Attendance Card */}
         <Card>

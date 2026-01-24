@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tool QR Codes - AFMS Demo</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: #f3f4f6;
+            padding: 20px;
+        }
+        
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        
+        .header h1 {
+            color: #1f2937;
+            font-size: 24px;
+        }
+        
+        .header p {
+            color: #6b7280;
+            margin-top: 8px;
+        }
+        
+        .qr-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 20px;
+            max-width: 900px;
+            margin: 0 auto;
+        }
+        
+        .qr-card {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            text-align: center;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            border: 2px dashed #d1d5db;
+        }
+        
+        .qr-card.power-tool {
+            border-color: #f59e0b;
+        }
+        
+        .qr-card.hand-tool {
+            border-color: #3b82f6;
+        }
+        
+        .qr-card.safety {
+            border-color: #10b981;
+        }
+        
+        .qr-image {
+            width: 150px;
+            height: 150px;
+            margin: 0 auto 15px;
+            background: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .qr-image img {
+            width: 100%;
+            height: 100%;
+        }
+        
+        .tool-name {
+            font-weight: 600;
+            color: #1f2937;
+            font-size: 14px;
+            margin-bottom: 5px;
+        }
+        
+        .tool-code {
+            font-family: monospace;
+            background: #f3f4f6;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            color: #4b5563;
+        }
+        
+        .category-badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 9999px;
+            font-size: 11px;
+            font-weight: 500;
+            margin-top: 8px;
+        }
+        
+        .category-badge.power-tool {
+            background: #fef3c7;
+            color: #92400e;
+        }
+        
+        .category-badge.hand-tool {
+            background: #dbeafe;
+            color: #1e40af;
+        }
+        
+        .category-badge.safety {
+            background: #d1fae5;
+            color: #065f46;
+        }
+        
+        .print-instructions {
+            max-width: 900px;
+            margin: 30px auto 0;
+            padding: 20px;
+            background: #eff6ff;
+            border-radius: 12px;
+            border: 1px solid #bfdbfe;
+        }
+        
+        .print-instructions h3 {
+            color: #1e40af;
+            margin-bottom: 10px;
+        }
+        
+        .print-instructions ul {
+            color: #3730a3;
+            padding-left: 20px;
+        }
+        
+        .print-instructions li {
+            margin: 5px 0;
+        }
+        
+        @media print {
+            body {
+                background: white;
+                padding: 10px;
+            }
+            
+            .print-instructions {
+                display: none;
+            }
+            
+            .qr-card {
+                break-inside: avoid;
+                border: 2px solid #000;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🔧 AFMS Tool QR Codes</h1>
+        <p>Print and attach these QR codes to tools for the demo</p>
+    </div>
+    
+    <div class="qr-grid">
+        <!-- Bosch Drill Machine -->
+        <div class="qr-card power-tool">
+            <div class="qr-image">
+                <!-- QR Code for TOOL-DRL-001 -->
+                <img src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=TOOL-DRL-001" alt="QR Code">
+            </div>
+            <div class="tool-name">Bosch Drill Machine</div>
+            <div class="tool-code">TOOL-DRL-001</div>
+            <div class="category-badge power-tool">Power Tool</div>
+        </div>
+        
+        <!-- Safety Helmet -->
+        <div class="qr-card safety">
+            <div class="qr-image">
+                <!-- QR Code for TOOL-SFT-001 -->
+                <img src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=TOOL-SFT-001" alt="QR Code">
+            </div>
+            <div class="tool-name">Safety Helmet (Yellow)</div>
+            <div class="tool-code">TOOL-SFT-001</div>
+            <div class="category-badge safety">Safety Equipment</div>
+        </div>
+        
+        <!-- Angle Grinder -->
+        <div class="qr-card power-tool">
+            <div class="qr-image">
+                <!-- QR Code for TOOL-GRD-001 -->
+                <img src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=TOOL-GRD-001" alt="QR Code">
+            </div>
+            <div class="tool-name">Angle Grinder</div>
+            <div class="tool-code">TOOL-GRD-001</div>
+            <div class="category-badge power-tool">Power Tool</div>
+        </div>
+        
+        <!-- Measuring Tape -->
+        <div class="qr-card hand-tool">
+            <div class="qr-image">
+                <!-- QR Code for TOOL-MSR-001 -->
+                <img src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=TOOL-MSR-001" alt="QR Code">
+            </div>
+            <div class="tool-name">Measuring Tape 50m</div>
+            <div class="tool-code">TOOL-MSR-001</div>
+            <div class="category-badge hand-tool">Hand Tool</div>
+        </div>
+        
+        <!-- Concrete Vibrator -->
+        <div class="qr-card power-tool">
+            <div class="qr-image">
+                <!-- QR Code for TOOL-VBR-001 -->
+                <img src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=TOOL-VBR-001" alt="QR Code">
+            </div>
+            <div class="tool-name">Concrete Vibrator</div>
+            <div class="tool-code">TOOL-VBR-001</div>
+            <div class="category-badge power-tool">Power Tool ⚠️ Maintenance</div>
+        </div>
+        
+        <!-- Spirit Level -->
+        <div class="qr-card hand-tool">
+            <div class="qr-image">
+                <!-- QR Code for TOOL-LVL-001 -->
+                <img src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=TOOL-LVL-001" alt="QR Code">
+            </div>
+            <div class="tool-name">Spirit Level 1m</div>
+            <div class="tool-code">TOOL-LVL-001</div>
+            <div class="category-badge hand-tool">Hand Tool</div>
+        </div>
+    </div>
+    
+    <div class="print-instructions">
+        <h3>📋 Demo Instructions</h3>
+        <ul>
+            <li><strong>Print this page</strong> and cut out the QR cards (or display on another device)</li>
+            <li>Attach QR codes to actual tools or display on phone screens during demo</li>
+            <li><strong>Flow for borrowing tools:</strong>
+                <ol style="margin-top: 8px; margin-left: 20px;">
+                    <li>Site Engineer logs in (e.g., <code>rajesh</code> / <code>demo123</code>)</li>
+                    <li>Worker logs in on their phone → sees their personal QR on Dashboard</li>
+                    <li>Site Engineer clicks <strong>"Tool Checkout"</strong> on Workers page</li>
+                    <li>Step 1: Scan the <strong>Tool QR code</strong> (from this page)</li>
+                    <li>Step 2: Scan the <strong>Worker's QR code</strong> (from worker's phone)</li>
+                    <li>Confirm checkout → tool is now assigned to that worker!</li>
+                </ol>
+            </li>
+            <li>The orange badge shows count of tools currently checked out</li>
+            <li>For returns: just scan the tool QR, no worker scan needed</li>
+        </ul>
+    </div>
+</body>
+</html>

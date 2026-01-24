@@ -6,7 +6,9 @@ import Button from '../components/ui/Button';
 import { Modal } from '../components/ui/Modal';
 import { Input } from '../components/ui/Input';
 import { FacialCapture } from '../components/ui/FacialCapture';
+import { ToolBorrowModal } from '../components/ToolBorrowModal';
 import { api } from '../services/api';
+import { mockToolsAPI } from '../utils/mockApi';
 
 const Workers = () => {
     const { user } = useAuth();
@@ -36,6 +38,10 @@ const Workers = () => {
     const [isFaceAttendanceOpen, setIsFaceAttendanceOpen] = useState(false);
     const [attendanceScanLoading, setAttendanceScanLoading] = useState(false);
     const [scanResult, setScanResult] = useState(null); // { success: boolean, worker: object, message: string }
+
+    // Tool Checkout Modal State
+    const [isToolCheckoutOpen, setIsToolCheckoutOpen] = useState(false);
+    const [activeBorrowingsCount, setActiveBorrowingsCount] = useState(0);
 
     // Check if user is a Site Engineer (can only see their project's workers)
     const isSiteEngineer = user?.role === 'Site Engineer';
@@ -92,6 +98,16 @@ const Workers = () => {
             setWorkers(workersData || []);
             setAttendance(attendanceData || []);
             setProjects(projectsData || []);
+
+            // Load active tool borrowings count
+            try {
+                const borrowingsResult = await mockToolsAPI.getActiveBorrowings();
+                if (borrowingsResult.success) {
+                    setActiveBorrowingsCount(borrowingsResult.data.length);
+                }
+            } catch (err) {
+                console.error('Error loading tool borrowings:', err);
+            }
         } catch (error) {
             console.error('Error loading workers data:', error);
         } finally {
@@ -370,6 +386,26 @@ const Workers = () => {
                     <div className="text-sm text-gray-600 bg-white px-4 py-2 rounded-lg shadow-sm">
                         <span className="font-medium">{filteredWorkers.length}</span> workers
                     </div>
+                    {/* Tool Checkout Button - QR-based tool borrowing */}
+                    {isSiteEngineer && (
+                        <Button
+                            onClick={() => setIsToolCheckoutOpen(true)}
+                            variant="outline"
+                            icon={
+                                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z" />
+                                </svg>
+                            }
+                            className="relative"
+                        >
+                            Tool Checkout
+                            {activeBorrowingsCount > 0 && (
+                                <span className="absolute -top-1 -right-1 bg-orange-500 text-white text-xs w-5 h-5 rounded-full flex items-center justify-center">
+                                    {activeBorrowingsCount}
+                                </span>
+                            )}
+                        </Button>
+                    )}
                     {/* Scan Attendance Button - Face ID check-in by Site Engineer */}
                     {isSiteEngineer && (
                         <Button
@@ -718,6 +754,22 @@ const Workers = () => {
                     </div>
                 </div>
             )}
+
+            {/* Tool Checkout Modal */}
+            <ToolBorrowModal
+                isOpen={isToolCheckoutOpen}
+                onClose={() => setIsToolCheckoutOpen(false)}
+                workers={filteredWorkers}
+                user={user}
+                onSuccess={() => {
+                    // Refresh borrowings count
+                    mockToolsAPI.getActiveBorrowings().then(result => {
+                        if (result.success) {
+                            setActiveBorrowingsCount(result.data.length);
+                        }
+                    });
+                }}
+            />
         </div>
     );
 };
