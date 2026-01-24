@@ -6,7 +6,8 @@ import Button from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { Loader } from '../components/ui/Loader';
 import Modal from '../components/ui/Modal';
-import { LocationIcon, CheckIcon, ClockIcon, UserIcon, FolderIcon, ClipboardIcon } from '../components/ui/Icons';
+import { LocationIcon, CheckIcon, ClockIcon, UserIcon, FolderIcon, ClipboardIcon, CameraIcon, ShieldCheckIcon } from '../components/ui/Icons';
+import { FacialCapture } from '../components/ui/FacialCapture';
 import { geolocation } from '../utils/geolocation';
 import { formatTime, formatDate } from '../utils/helpers';
 import { api } from '../services/api';
@@ -57,6 +58,12 @@ const Attendance = () => {
   const [newWorkerUsername, setNewWorkerUsername] = useState('');
   const [newWorkerPassword, setNewWorkerPassword] = useState('');
   const [addingWorker, setAddingWorker] = useState(false);
+
+  // States for Facial Check-In (for workers)
+  const [isFacialCheckInOpen, setIsFacialCheckInOpen] = useState(false);
+  const [selectedWorkerForCheckIn, setSelectedWorkerForCheckIn] = useState(null);
+  const [pendingLocation, setPendingLocation] = useState(null);
+  const [pendingProjectData, setPendingProjectData] = useState(null);
 
   // Predefined tasks for quick selection
   const predefinedTasks = [
@@ -256,11 +263,12 @@ const Attendance = () => {
       let projectId = null;
       let projectName = '';
       let geofenceRadius = 100; // default
+      let workerFaceImageUrl = null;
 
       // First try to get worker's assigned project from Supabase
       const { data: workerData, error: workerError } = await supabase
         .from('workers')
-        .select('project_id, projects(id, name, location_lat, location_lng, geofence_radius)')
+        .select('id, face_image_url, project_id, projects(id, name, location_lat, location_lng, geofence_radius)')
         .eq('name', user.name)
         .single();
 
@@ -276,6 +284,7 @@ const Attendance = () => {
           geofenceRadius = project.geofence_radius || 100;
           setAssignedProject(project);
         }
+        workerFaceImageUrl = workerData.face_image_url;
       }
 
       // Fallback to mock data if no project found
@@ -305,53 +314,103 @@ const Attendance = () => {
         return;
       }
 
-      // Proceed with check-in
-      const attendanceData = {
-        user_id: user.id,
-        user_name: user.name,
-        role: user.role,
-        project_id: projectId,
-        location: {
-          lat: position.latitude,
-          lon: position.longitude,
-          accuracy: position.accuracy
-        },
-        status: 'checked-in'
-      };
-
-      if (usingMockData) {
-        const newRecord = {
-          id: `att-${Date.now()}`,
-          ...attendanceData,
-          check_in: new Date().toISOString(),
-          userName: user.name,
-          checkIn: new Date().toISOString()
-        };
-        setTodayAttendance(newRecord);
-        setIsCheckedIn(true);
-      } else {
-        // Also update worker's current_location in Supabase
-        await supabase
-          .from('workers')
-          .update({
-            current_location: {
-              lat: position.latitude,
-              lon: position.longitude,
-              accuracy: position.accuracy
-            },
-            location_updated_at: new Date().toISOString()
-          })
-          .eq('name', user.name);
-
-        const result = await api.attendance.checkIn(attendanceData);
-        setTodayAttendance(result);
-        setIsCheckedIn(true);
+      // For Workers with registered face, require facial verification
+      if (user.role === 'Worker' && workerFaceImageUrl) {
+        // Store pending data and open facial capture modal
+        setPendingLocation(position);
+        setPendingProjectData({ projectId, workerData, workerFaceImageUrl });
+        setSelectedWorkerForCheckIn(workerData);
+        setIsFacialCheckInOpen(true);
+        return;
       }
+
+      // For Site Engineers or workers without face registration, proceed with regular check-in
+      await completeCheckIn(position, projectId, null, false);
 
       setError('');
     } catch (err) {
       setError('Failed to check in. Please try again.');
       setGeofenceStatus(null);
+      console.error(err);
+    }
+  };
+
+  // Complete check-in after facial verification (or directly for site engineers)
+  const completeCheckIn = async (position, projectId, faceImageUrl, faceVerified) => {
+    const attendanceData = {
+      user_id: user.id,
+      user_name: user.name,
+      role: user.role,
+      project_id: projectId,
+      location: {
+        lat: position.latitude,
+        lon: position.longitude,
+        accuracy: position.accuracy
+      },
+      status: 'checked-in',
+      face_verified: faceVerified,
+      face_image_url: faceImageUrl
+    };
+
+    if (usingMockData) {
+      const newRecord = {
+        id: `att-${Date.now()}`,
+        ...attendanceData,
+        check_in: new Date().toISOString(),
+        userName: user.name,
+        checkIn: new Date().toISOString()
+      };
+      setTodayAttendance(newRecord);
+      setIsCheckedIn(true);
+    } else {
+      // Update worker's current_location in Supabase
+      await supabase
+        .from('workers')
+        .update({
+          current_location: {
+            lat: position.latitude,
+            lon: position.longitude,
+            accuracy: position.accuracy
+          },
+          location_updated_at: new Date().toISOString()
+        })
+        .eq('name', user.name);
+
+      const result = await api.attendance.checkIn(attendanceData);
+      setTodayAttendance(result);
+      setIsCheckedIn(true);
+    }
+  };
+
+  // Handle facial verification for check-in
+  const handleFacialCheckIn = async (captureData) => {
+    try {
+      // Upload the captured face image
+      let faceImageUrl = null;
+      if (!usingMockData && selectedWorkerForCheckIn) {
+        faceImageUrl = await api.faceStorage.uploadFaceImage(
+          selectedWorkerForCheckIn.id,
+          captureData.blob,
+          'checkin'
+        );
+      }
+
+      // Complete the check-in with facial verification
+      await completeCheckIn(
+        pendingLocation,
+        pendingProjectData.projectId,
+        faceImageUrl,
+        true // face_verified = true
+      );
+
+      // Close modal and clear pending data
+      setIsFacialCheckInOpen(false);
+      setSelectedWorkerForCheckIn(null);
+      setPendingLocation(null);
+      setPendingProjectData(null);
+      setError('');
+    } catch (err) {
+      setError('Failed to verify face. Please try again.');
       console.error(err);
     }
   };
@@ -1266,6 +1325,22 @@ const Attendance = () => {
           </div>
         </CardContent>
       </Card>
+
+      {/* Facial Check-In Modal */}
+      <FacialCapture
+        isOpen={isFacialCheckInOpen}
+        onClose={() => {
+          setIsFacialCheckInOpen(false);
+          setSelectedWorkerForCheckIn(null);
+          setPendingLocation(null);
+          setPendingProjectData(null);
+          setGeofenceStatus(null);
+        }}
+        onCapture={handleFacialCheckIn}
+        mode="verify"
+        workerName={user?.name || 'Worker'}
+        referenceImage={pendingProjectData?.workerFaceImageUrl}
+      />
     </div>
   );
 };

@@ -278,7 +278,9 @@ export const attendanceApi = {
             .insert([{
                 ...attendanceData,
                 check_in: new Date().toISOString(),
-                status: 'checked-in'
+                status: 'checked-in',
+                face_verified: attendanceData.face_verified || false,
+                face_image_url: attendanceData.face_image_url || null
             }])
             .select()
             .single();
@@ -581,6 +583,75 @@ export const workersApi = {
 
         if (error) throw error;
         return data;
+    },
+
+    // Register face image for a worker
+    async registerFace(workerId, faceImageUrl) {
+        const { data, error } = await supabase
+            .from('workers')
+            .update({
+                face_image_url: faceImageUrl,
+                face_registered_at: new Date().toISOString(),
+                updated_at: new Date().toISOString()
+            })
+            .eq('id', workerId)
+            .select()
+            .single();
+
+        if (error) throw error;
+        return data;
+    },
+
+    // Get worker by username (for facial verification)
+    async getByUsername(username) {
+        const { data, error } = await supabase
+            .from('workers')
+            .select('*')
+            .eq('username', username.toLowerCase().trim())
+            .eq('is_active', true)
+            .single();
+
+        if (error) return null;
+        return data;
+    }
+};
+
+// ============================================
+// FACE STORAGE
+// ============================================
+
+export const faceStorageApi = {
+    // Upload face image to Supabase Storage
+    async uploadFaceImage(workerId, blob, type = 'registration') {
+        const fileName = `${workerId}/${type}_${Date.now()}.jpg`;
+        const filePath = fileName;
+
+        const { data, error } = await supabase.storage
+            .from('worker-faces')
+            .upload(filePath, blob, {
+                contentType: 'image/jpeg',
+                cacheControl: '3600',
+                upsert: true
+            });
+
+        if (error) throw error;
+
+        // Get public URL
+        const { data: urlData } = supabase.storage
+            .from('worker-faces')
+            .getPublicUrl(filePath);
+
+        return urlData.publicUrl;
+    },
+
+    // Delete face image from storage
+    async deleteFaceImage(filePath) {
+        const { error } = await supabase.storage
+            .from('worker-faces')
+            .remove([filePath]);
+
+        if (error) throw error;
+        return true;
     }
 };
 
@@ -1033,7 +1104,8 @@ export const api = {
     invoices: invoicesApi,
     workers: workersApi,
     mlAnalytics: mlAnalyticsApi,
-    dashboard: dashboardApi
+    dashboard: dashboardApi,
+    faceStorage: faceStorageApi
 };
 
 export default api;

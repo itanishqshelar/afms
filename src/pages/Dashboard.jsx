@@ -13,7 +13,8 @@ import {
   BoxIcon,
   CheckIcon,
   AlertIcon,
-  LocationIcon
+  LocationIcon,
+  ShieldCheckIcon
 } from '../components/ui/Icons';
 import { api } from '../services/api';
 import { geolocation } from '../utils/geolocation';
@@ -557,6 +558,12 @@ const Dashboard = () => {
                         </div>
                       </div>
                       <div className="flex items-center gap-2">
+                        {record.face_verified && (
+                          <Badge variant="success" className="flex items-center gap-1">
+                            <ShieldCheckIcon className="w-3 h-3" />
+                            Face ID
+                          </Badge>
+                        )}
                         <Badge variant={checkOut ? 'success' : 'info'}>
                           {checkOut ? 'Complete' : 'Active'}
                         </Badge>

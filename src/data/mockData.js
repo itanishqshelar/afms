@@ -348,3 +348,119 @@ export const mockSiteLocations = {
   'proj-3': { lat: 19.9975, lon: 73.7898, radius: 150 },
   'proj-4': { lat: 21.1458, lon: 79.0882, radius: 80 }
 };
+
+// Mock Tools for QR-based tool checkout system
+export const mockTools = [
+  {
+    id: 'tool-1',
+    name: 'Bosch Drill Machine',
+    qrCode: 'TOOL-DRL-001',
+    category: 'Power Tool',
+    status: 'available',
+    projectId: 'proj-1',
+    serialNumber: 'BSH-DRL-2024-001',
+    condition: 'Good',
+    lastMaintenance: '2025-12-01'
+  },
+  {
+    id: 'tool-2',
+    name: 'Safety Helmet (Yellow)',
+    qrCode: 'TOOL-SFT-001',
+    category: 'Safety Equipment',
+    status: 'borrowed',
+    projectId: 'proj-1',
+    serialNumber: 'SFT-HLM-2024-015',
+    condition: 'Good',
+    lastMaintenance: null
+  },
+  {
+    id: 'tool-3',
+    name: 'Angle Grinder',
+    qrCode: 'TOOL-GRD-001',
+    category: 'Power Tool',
+    status: 'available',
+    projectId: 'proj-1',
+    serialNumber: 'MKT-GRD-2024-003',
+    condition: 'Fair',
+    lastMaintenance: '2025-11-15'
+  },
+  {
+    id: 'tool-4',
+    name: 'Measuring Tape 50m',
+    qrCode: 'TOOL-MSR-001',
+    category: 'Hand Tool',
+    status: 'available',
+    projectId: 'proj-1',
+    serialNumber: 'STN-MSR-2024-008',
+    condition: 'Good',
+    lastMaintenance: null
+  },
+  {
+    id: 'tool-5',
+    name: 'Concrete Vibrator',
+    qrCode: 'TOOL-VBR-001',
+    category: 'Power Tool',
+    status: 'maintenance',
+    projectId: 'proj-1',
+    serialNumber: 'CNV-VBR-2024-002',
+    condition: 'Under Repair',
+    lastMaintenance: '2026-01-20'
+  },
+  {
+    id: 'tool-6',
+    name: 'Spirit Level 1m',
+    qrCode: 'TOOL-LVL-001',
+    category: 'Hand Tool',
+    status: 'available',
+    projectId: 'proj-1',
+    serialNumber: 'STB-LVL-2024-012',
+    condition: 'Good',
+    lastMaintenance: null
+  }
+];
+
+// Mock Tool Borrowing Records
+export const mockToolBorrowings = [
+  {
+    id: 'borrow-1',
+    toolId: 'tool-2',
+    toolName: 'Safety Helmet (Yellow)',
+    toolQrCode: 'TOOL-SFT-001',
+    workerId: 'worker-1',
+    workerName: 'Ramesh Kumar',
+    borrowedAt: '2026-01-25T08:30:00',
+    returnedAt: null,
+    conditionOnBorrow: 'Good',
+    conditionOnReturn: null,
+    notes: 'For site inspection work',
+    borrowedBy: 'Rajesh Kumar' // Site Engineer who processed
+  },
+  {
+    id: 'borrow-2',
+    toolId: 'tool-1',
+    toolName: 'Bosch Drill Machine',
+    toolQrCode: 'TOOL-DRL-001',
+    workerId: 'worker-2',
+    workerName: 'Suresh Patil',
+    borrowedAt: '2026-01-24T09:15:00',
+    returnedAt: '2026-01-24T17:30:00',
+    conditionOnBorrow: 'Good',
+    conditionOnReturn: 'Good',
+    notes: 'Wall drilling work',
+    borrowedBy: 'Rajesh Kumar'
+  },
+  {
+    id: 'borrow-3',
+    toolId: 'tool-3',
+    toolName: 'Angle Grinder',
+    toolQrCode: 'TOOL-GRD-001',
+    workerId: 'worker-1',
+    workerName: 'Ramesh Kumar',
+    borrowedAt: '2026-01-23T10:00:00',
+    returnedAt: '2026-01-23T16:45:00',
+    conditionOnBorrow: 'Good',
+    conditionOnReturn: 'Fair',
+    notes: 'Metal cutting',
+    borrowedBy: 'Rajesh Kumar'
+  }
+];
