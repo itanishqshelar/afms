@@ -111,8 +111,8 @@ const MaterialAnomalyDetector = () => {
           <Card
             key={result.project_id}
             className={`border-l-4 ${result.status === 'SUSPICIOUS'
-                ? 'border-l-red-500 bg-red-50'
-                : 'border-l-green-500 bg-green-50'
+              ? 'border-l-red-500 bg-red-50'
+              : 'border-l-green-500 bg-green-50'
               }`}
           >
             <div className="p-4">
@@ -162,28 +162,48 @@ const MaterialAnomalyDetector = () => {
                 </div>
               )}
 
-              {/* Metrics Grid */}
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
+              {/* ML Feature Metrics Grid */}
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-3 mb-4">
                 <div className="p-3 bg-white rounded-lg border">
-                  <p className="text-xs text-gray-500">Total Issued</p>
-                  <p className="text-lg font-semibold text-gray-900">{result.metrics.total_issued}</p>
+                  <p className="text-xs text-gray-500">Expected Usage</p>
+                  <p className="text-lg font-semibold text-gray-900">{result.metrics.expected_usage || 0}</p>
                 </div>
                 <div className="p-3 bg-white rounded-lg border">
-                  <p className="text-xs text-gray-500">Avg Daily Usage</p>
-                  <p className="text-lg font-semibold text-gray-900">{result.metrics.avg_daily_usage}</p>
+                  <p className="text-xs text-gray-500">Actual Usage</p>
+                  <p className="text-lg font-semibold text-gray-900">{result.metrics.actual_usage || 0}</p>
                 </div>
                 <div className="p-3 bg-white rounded-lg border">
-                  <p className="text-xs text-gray-500">Usage Efficiency</p>
-                  <p className="text-lg font-semibold text-gray-900">{result.metrics.usage_efficiency}%</p>
+                  <p className="text-xs text-gray-500">Usage Deviation</p>
+                  <p className={`text-lg font-semibold ${(result.metrics.usage_deviation || 0) > 80 ? 'text-red-600' : 'text-gray-900'}`}>
+                    {result.metrics.usage_deviation || 0}%
+                  </p>
                 </div>
                 <div className="p-3 bg-white rounded-lg border">
-                  <p className="text-xs text-gray-500">Worker Productivity</p>
-                  <p className="text-lg font-semibold text-gray-900">{result.metrics.worker_productivity}</p>
+                  <p className="text-xs text-gray-500">Temperature</p>
+                  <p className={`text-lg font-semibold ${(result.metrics.temperature > 40 || result.metrics.temperature < 5) ? 'text-orange-600' : 'text-gray-900'}`}>
+                    {result.metrics.temperature || 25}°C
+                  </p>
+                </div>
+                <div className="p-3 bg-white rounded-lg border">
+                  <p className="text-xs text-gray-500">Machine Load</p>
+                  <p className={`text-lg font-semibold ${result.metrics.machine_load > 1.2 ? 'text-orange-600' : 'text-gray-900'}`}>
+                    {result.metrics.machine_load || '0.50'}
+                  </p>
+                </div>
+                <div className="p-3 bg-white rounded-lg border">
+                  <p className="text-xs text-gray-500">Operator Exp. (yrs)</p>
+                  <p className={`text-lg font-semibold ${result.metrics.operator_experience < 5 ? 'text-yellow-600' : 'text-gray-900'}`}>
+                    {result.metrics.operator_experience || 0}
+                  </p>
                 </div>
               </div>
 
               {/* Additional Metrics */}
-              <div className="grid grid-cols-4 gap-3 text-sm">
+              <div className="grid grid-cols-2 md:grid-cols-5 gap-3 text-sm">
+                <div className="text-center p-2 bg-white rounded border">
+                  <p className="text-gray-500">Total Issued</p>
+                  <p className="font-semibold">{result.metrics.total_issued}</p>
+                </div>
                 <div className="text-center p-2 bg-white rounded border">
                   <p className="text-gray-500">Pending</p>
                   <p className="font-semibold text-orange-600">{result.metrics.pending_count}</p>
@@ -193,8 +213,8 @@ const MaterialAnomalyDetector = () => {
                   <p className="font-semibold text-green-600">{result.metrics.approved_count}</p>
                 </div>
                 <div className="text-center p-2 bg-white rounded border">
-                  <p className="text-gray-500">Balance Ratio</p>
-                  <p className="font-semibold">{result.metrics.balance_ratio}%</p>
+                  <p className="text-gray-500">Efficiency</p>
+                  <p className="font-semibold">{result.metrics.usage_efficiency}%</p>
                 </div>
                 <div className="text-center p-2 bg-white rounded border">
                   <p className="text-gray-500">Workers</p>

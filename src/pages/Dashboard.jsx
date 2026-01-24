@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../components/context/AuthContext';
 import { useNetwork } from '../components/context/NetworkContext';
 import { Card, CardTitle, CardContent } from '../components/ui/Card';
@@ -22,6 +23,7 @@ import { formatTime, formatDate } from '../utils/helpers';
 import { mockProjects, mockTasks, mockMaterialRequests, mockAttendance, mockSiteLocations } from '../data/mockData';
 
 const Dashboard = () => {
+  const navigate = useNavigate();
   const { user } = useAuth();
   const { isOnline } = useNetwork();
 
@@ -624,25 +626,19 @@ const Dashboard = () => {
       <Card>
         <CardTitle>Quick Actions</CardTitle>
         <CardContent>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-4">
-            {user?.role !== 'Owner' && user?.role !== 'Accounts' && (
-              <>
-                <button className="flex flex-col items-center justify-center p-4 bg-primary-50 hover:bg-primary-100 rounded-lg transition-colors">
-                  <ClockIcon className="w-8 h-8 text-primary-600 mb-2" />
-                  <span className="text-sm font-medium text-gray-700">Mark Attendance</span>
-                </button>
-                <button className="flex flex-col items-center justify-center p-4 bg-green-50 hover:bg-green-100 rounded-lg transition-colors">
-                  <CheckIcon className="w-8 h-8 text-green-600 mb-2" />
-                  <span className="text-sm font-medium text-gray-700">Submit DPR</span>
-                </button>
-              </>
-            )}
-            <button className="flex flex-col items-center justify-center p-4 bg-orange-50 hover:bg-orange-100 rounded-lg transition-colors">
-              <BoxIcon className="w-8 h-8 text-orange-600 mb-2" />
+          <div className="grid grid-cols-2 gap-3 mt-3">
+            <button
+              onClick={() => navigate('/materials')}
+              className="flex flex-col items-center justify-center p-3 bg-orange-50 hover:bg-orange-100 rounded-lg transition-colors"
+            >
+              <BoxIcon className="w-6 h-6 text-orange-600 mb-1" />
               <span className="text-sm font-medium text-gray-700">Request Material</span>
             </button>
-            <button className="flex flex-col items-center justify-center p-4 bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors">
-              <FolderIcon className="w-8 h-8 text-blue-600 mb-2" />
+            <button
+              onClick={() => navigate('/projects')}
+              className="flex flex-col items-center justify-center p-3 bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors"
+            >
+              <FolderIcon className="w-6 h-6 text-blue-600 mb-1" />
               <span className="text-sm font-medium text-gray-700">View Projects</span>
             </button>
           </div>

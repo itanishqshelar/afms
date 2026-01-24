@@ -11,6 +11,7 @@ import Modal from '../components/ui/Modal';
 import { BoxIcon, PlusIcon, CheckIcon, XIcon, AlertIcon, WarehouseIcon } from '../components/ui/Icons';
 import { formatDate, formatCurrency, generateId } from '../utils/helpers';
 import { api } from '../services/api';
+import { supabase } from '../lib/supabaseClient';
 // Fallback to mock data
 import { mockProjects, mockMaterialRequests, mockInvoices } from '../data/mockData';
 
@@ -30,8 +31,9 @@ const Materials = () => {
     projectId: '',
     requiredBy: '',
     remarks: '',
-    items: [{ name: '', quantity: '', unit: '', urgency: 'medium' }]
+    items: [{ name: '', quantity: '', unit: '', rate: '', urgency: 'medium' }]
   });
+  const [editingRequest, setEditingRequest] = useState(null);
 
   useEffect(() => {
     loadData();
@@ -78,7 +80,7 @@ const Materials = () => {
   const addItem = () => {
     setFormData({
       ...formData,
-      items: [...formData.items, { name: '', quantity: '', unit: '', urgency: 'medium' }]
+      items: [...formData.items, { name: '', quantity: '', unit: '', rate: '', urgency: 'medium' }]
     });
   };
 
@@ -99,9 +101,11 @@ const Materials = () => {
     try {
       const selectedProject = projects.find(p => p.id === formData.projectId);
 
-      // Calculate estimated cost (mock calculation)
+      // Calculate estimated cost dynamically using quantity × rate
       const estimatedCost = formData.items.reduce((sum, item) => {
-        return sum + (parseFloat(item.quantity) || 0) * 1000; // Mock price
+        const quantity = parseFloat(item.quantity) || 0;
+        const rate = parseFloat(item.rate) || 0;
+        return sum + (quantity * rate);
       }, 0);
 
       const requestData = {
@@ -109,29 +113,51 @@ const Materials = () => {
         project_name: selectedProject?.name || '',
         requested_by: user.name,
         request_date: new Date().toISOString().split('T')[0],
-        items: formData.items,
+        items: formData.items.map(item => ({
+          ...item,
+          rate: parseFloat(item.rate) || 0,
+          quantity: parseFloat(item.quantity) || 0
+        })),
         estimated_cost: estimatedCost,
         required_by: formData.requiredBy,
-        status: 'pending',
+        status: editingRequest ? editingRequest.status : 'pending',
         remarks: formData.remarks
       };
 
-      if (usingMockData) {
-        // If using mock data, just add to local state
-        const newRequest = {
-          id: generateId(),
-          ...requestData,
-          projectName: requestData.project_name,
-          requestedBy: requestData.requested_by,
-          requestDate: requestData.request_date,
-          estimatedCost: requestData.estimated_cost,
-          requiredBy: requestData.required_by
-        };
-        setMaterialRequests([newRequest, ...materialRequests]);
+      if (editingRequest) {
+        // Update existing request
+        if (usingMockData) {
+          setMaterialRequests(prevRequests =>
+            prevRequests.map(r =>
+              r.id === editingRequest.id
+                ? { ...r, ...requestData, projectName: requestData.project_name, estimatedCost: requestData.estimated_cost, requiredBy: requestData.required_by }
+                : r
+            )
+          );
+        } else {
+          // Update in Supabase - need to add update method
+          const { error } = await api.materials.update?.(editingRequest.id, requestData) ||
+            await supabase.from('material_requests').update(requestData).eq('id', editingRequest.id);
+          if (error) throw error;
+          await loadData();
+        }
       } else {
-        // Submit to Supabase
-        await api.materials.create(requestData);
-        await loadData();
+        // Create new request
+        if (usingMockData) {
+          const newRequest = {
+            id: generateId(),
+            ...requestData,
+            projectName: requestData.project_name,
+            requestedBy: requestData.requested_by,
+            requestDate: requestData.request_date,
+            estimatedCost: requestData.estimated_cost,
+            requiredBy: requestData.required_by
+          };
+          setMaterialRequests([newRequest, ...materialRequests]);
+        } else {
+          await api.materials.create(requestData);
+          await loadData();
+        }
       }
 
       // Reset form
@@ -139,9 +165,9 @@ const Materials = () => {
         projectId: '',
         requiredBy: '',
         remarks: '',
-        items: [{ name: '', quantity: '', unit: '', urgency: 'medium' }]
+        items: [{ name: '', quantity: '', unit: '', rate: '', urgency: 'medium' }]
       });
-
+      setEditingRequest(null);
       setIsModalOpen(false);
     } catch (err) {
       console.error('Error submitting material request:', err);
@@ -229,6 +255,38 @@ const Materials = () => {
       console.error('Error updating request:', err);
       alert('Failed to update request. Please try again.');
     }
+  };
+
+  const handleEdit = (request) => {
+    const projectId = request.project_id || request.projectId;
+    const requiredBy = request.required_by || request.requiredBy;
+    const items = (request.items || []).map(item => ({
+      name: item.name || '',
+      quantity: item.quantity?.toString() || '',
+      unit: item.unit || '',
+      rate: item.rate?.toString() || '',
+      urgency: item.urgency || 'medium'
+    }));
+
+    setFormData({
+      projectId: projectId || '',
+      requiredBy: requiredBy || '',
+      remarks: request.remarks || '',
+      items: items.length > 0 ? items : [{ name: '', quantity: '', unit: '', rate: '', urgency: 'medium' }]
+    });
+    setEditingRequest(request);
+    setIsModalOpen(true);
+  };
+
+  const handleCloseModal = () => {
+    setFormData({
+      projectId: '',
+      requiredBy: '',
+      remarks: '',
+      items: [{ name: '', quantity: '', unit: '', rate: '', urgency: 'medium' }]
+    });
+    setEditingRequest(null);
+    setIsModalOpen(false);
   };
 
   // Helper to get property with snake_case or camelCase fallback
@@ -351,6 +409,8 @@ const Materials = () => {
                         <th className="text-left py-2 px-3 font-medium text-gray-700">Item</th>
                         <th className="text-left py-2 px-3 font-medium text-gray-700">Quantity</th>
                         <th className="text-left py-2 px-3 font-medium text-gray-700">Unit</th>
+                        <th className="text-right py-2 px-3 font-medium text-gray-700">Rate (₹)</th>
+                        <th className="text-right py-2 px-3 font-medium text-gray-700">Amount (₹)</th>
                         <th className="text-left py-2 px-3 font-medium text-gray-700">Urgency</th>
                       </tr>
                     </thead>
@@ -360,6 +420,12 @@ const Materials = () => {
                           <td className="py-2 px-3 text-gray-900">{item.name}</td>
                           <td className="py-2 px-3 text-gray-900">{item.quantity}</td>
                           <td className="py-2 px-3 text-gray-600">{item.unit}</td>
+                          <td className="py-2 px-3 text-right text-gray-900">
+                            {formatCurrency(item.rate || 0)}
+                          </td>
+                          <td className="py-2 px-3 text-right font-medium text-gray-900">
+                            {formatCurrency((parseFloat(item.quantity) || 0) * (parseFloat(item.rate) || 0))}
+                          </td>
                           <td className="py-2 px-3">
                             <Badge variant={
                               item.urgency === 'high' ? 'danger' :
@@ -400,23 +466,39 @@ const Materials = () => {
                   </div>
                 )}
 
-                {/* Approval Buttons */}
-                {canApprove && request.status === 'pending' && (
+                {/* Action Buttons */}
+                {request.status === 'pending' && (
                   <div className="flex gap-3 pt-4 border-t border-gray-200">
-                    <Button
-                      onClick={() => handleApproval(request.id, 'approved')}
-                      variant="success"
-                      icon={<CheckIcon className="w-4 h-4" />}
-                    >
-                      Approve
-                    </Button>
-                    <Button
-                      onClick={() => handleApproval(request.id, 'rejected', 'Rejected by ' + user.name)}
-                      variant="danger"
-                      icon={<XIcon className="w-4 h-4" />}
-                    >
-                      Reject
-                    </Button>
+                    {/* Edit Button - visible to the requester or managers */}
+                    {(user?.name === requestedBy || user?.role === 'Project Manager' || user?.role === 'Site Engineer') && (
+                      <Button
+                        onClick={() => handleEdit(request)}
+                        variant="secondary"
+                        icon={<svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                        </svg>}
+                      >
+                        Edit
+                      </Button>
+                    )}
+                    {canApprove && (
+                      <>
+                        <Button
+                          onClick={() => handleApproval(request.id, 'approved')}
+                          variant="success"
+                          icon={<CheckIcon className="w-4 h-4" />}
+                        >
+                          Approve
+                        </Button>
+                        <Button
+                          onClick={() => handleApproval(request.id, 'rejected', 'Rejected by ' + user.name)}
+                          variant="danger"
+                          icon={<XIcon className="w-4 h-4" />}
+                        >
+                          Reject
+                        </Button>
+                      </>
+                    )}
                   </div>
                 )}
               </Card>
@@ -425,11 +507,11 @@ const Materials = () => {
         )}
       </div>
 
-      {/* Create Material Request Modal */}
+      {/* Create/Edit Material Request Modal */}
       <Modal
         isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        title="New Material Request"
+        onClose={handleCloseModal}
+        title={editingRequest ? 'Edit Material Request' : 'New Material Request'}
         size="lg"
       >
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -472,7 +554,7 @@ const Materials = () => {
                       </button>
                     )}
                   </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
                     <Input
                       placeholder="Item name"
                       value={item.name}
@@ -492,6 +574,18 @@ const Materials = () => {
                       onChange={(e) => handleItemChange(index, 'unit', e.target.value)}
                       required
                     />
+                    <Input
+                      placeholder="Rate per unit (₹)"
+                      type="number"
+                      value={item.rate}
+                      onChange={(e) => handleItemChange(index, 'rate', e.target.value)}
+                      required
+                    />
+                    <div className="flex items-center text-sm text-gray-600 bg-gray-50 px-3 rounded-lg">
+                      Amount: <span className="ml-1 font-semibold text-gray-900">
+                        {formatCurrency((parseFloat(item.quantity) || 0) * (parseFloat(item.rate) || 0))}
+                      </span>
+                    </div>
                     <Select
                       value={item.urgency}
                       onChange={(e) => handleItemChange(index, 'urgency', e.target.value)}
@@ -521,10 +615,22 @@ const Materials = () => {
             rows={3}
           />
 
+          {/* Estimated Cost Preview */}
+          <div className="bg-primary-50 border border-primary-200 rounded-lg p-4">
+            <div className="flex justify-between items-center">
+              <span className="text-sm font-medium text-primary-800">Estimated Total Cost</span>
+              <span className="text-xl font-bold text-primary-900">
+                {formatCurrency(formData.items.reduce((sum, item) => {
+                  return sum + (parseFloat(item.quantity) || 0) * (parseFloat(item.rate) || 0);
+                }, 0))}
+              </span>
+            </div>
+          </div>
+
           <div className="flex gap-3 pt-4">
             <Button
               type="button"
-              onClick={() => setIsModalOpen(false)}
+              onClick={handleCloseModal}
               variant="secondary"
               fullWidth
             >
@@ -536,7 +642,7 @@ const Materials = () => {
               fullWidth
               disabled={submitting}
             >
-              {submitting ? 'Submitting...' : 'Submit Request'}
+              {submitting ? 'Saving...' : (editingRequest ? 'Update Request' : 'Submit Request')}
             </Button>
           </div>
         </form>

@@ -178,48 +178,78 @@ const DelayRiskPredictor = () => {
                 <div className="w-full bg-gray-200 rounded-full h-2">
                   <div
                     className={`h-2 rounded-full ${result.risk_level === 'HIGH' ? 'bg-red-500' :
-                        result.risk_level === 'MEDIUM' ? 'bg-yellow-500' : 'bg-green-500'
+                      result.risk_level === 'MEDIUM' ? 'bg-yellow-500' : 'bg-green-500'
                       }`}
                     style={{ width: `${result.risk_score}%` }}
                   />
                 </div>
               </div>
 
-              {/* Key Factors Grid */}
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
+              {/* Key Factors Grid - ML Features */}
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-3 mb-4">
                 <div className="p-3 bg-white rounded-lg border">
                   <p className="text-xs text-gray-500">Progress Gap</p>
-                  <p className="text-lg font-semibold text-gray-900">
+                  <p className={`text-lg font-semibold ${result.factors.progress_gap > 15 ? 'text-red-600' : 'text-gray-900'}`}>
                     {result.factors.progress_gap > 0 ? '+' : ''}{result.factors.progress_gap}%
                   </p>
                 </div>
                 <div className="p-3 bg-white rounded-lg border">
-                  <p className="text-xs text-gray-500">Attendance Rate</p>
-                  <p className="text-lg font-semibold text-gray-900">{result.factors.attendance_rate}%</p>
+                  <p className="text-xs text-gray-500">Resource Availability</p>
+                  <p className={`text-lg font-semibold ${result.factors.resource_availability < 60 ? 'text-orange-600' : 'text-gray-900'}`}>
+                    {result.factors.resource_availability || result.factors.attendance_rate}%
+                  </p>
                 </div>
                 <div className="p-3 bg-white rounded-lg border">
-                  <p className="text-xs text-gray-500">Days Since DPR</p>
-                  <p className="text-lg font-semibold text-gray-900">{result.factors.days_since_last_dpr}</p>
+                  <p className="text-xs text-gray-500">Weather Risk</p>
+                  <p className={`text-lg font-semibold ${result.factors.weather_risk_index > 60 ? 'text-orange-600' : 'text-gray-900'}`}>
+                    {result.factors.weather_risk_index || 30}%
+                  </p>
                 </div>
                 <div className="p-3 bg-white rounded-lg border">
-                  <p className="text-xs text-gray-500">Pending Materials</p>
-                  <p className="text-lg font-semibold text-gray-900">{result.factors.pending_materials}</p>
+                  <p className="text-xs text-gray-500">Dependencies</p>
+                  <p className={`text-lg font-semibold ${result.factors.dependency_count >= 5 ? 'text-red-600' : 'text-gray-900'}`}>
+                    {result.factors.dependency_count || 0}
+                  </p>
+                </div>
+                <div className="p-3 bg-white rounded-lg border">
+                  <p className="text-xs text-gray-500">Planned Duration</p>
+                  <p className="text-lg font-semibold text-gray-900">
+                    {result.factors.planned_duration || 90} days
+                  </p>
+                </div>
+                <div className="p-3 bg-white rounded-lg border">
+                  <p className="text-xs text-gray-500">Actual Progress</p>
+                  <p className="text-lg font-semibold text-gray-900">
+                    {result.factors.actual_progress}%
+                  </p>
                 </div>
               </div>
 
               {/* Additional Metrics */}
-              <div className="grid grid-cols-3 gap-3 mb-4 text-sm">
+              <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-4 text-sm">
                 <div className="text-center p-2 bg-white rounded border">
                   <p className="text-gray-500">Workers</p>
                   <p className="font-semibold">{result.factors.worker_count}</p>
                 </div>
                 <div className="text-center p-2 bg-white rounded border">
                   <p className="text-gray-500">Delay Days</p>
-                  <p className="font-semibold">{result.factors.delay_days}</p>
+                  <p className={`font-semibold ${result.factors.delay_days > 0 ? 'text-red-600' : ''}`}>{result.factors.delay_days}</p>
                 </div>
                 <div className="text-center p-2 bg-white rounded border">
-                  <p className="text-gray-500">Progress</p>
-                  <p className="font-semibold">{result.factors.actual_progress}%</p>
+                  <p className="text-gray-500">Expected Progress</p>
+                  <p className="font-semibold">{result.factors.expected_progress || result.factors.actual_progress}%</p>
+                </div>
+                <div className="text-center p-2 bg-white rounded border">
+                  <p className="text-gray-500">Days Since DPR</p>
+                  <p className={`font-semibold ${result.factors.days_since_last_dpr > 3 ? 'text-orange-600' : ''}`}>
+                    {result.factors.days_since_last_dpr}
+                  </p>
+                </div>
+                <div className="text-center p-2 bg-white rounded border">
+                  <p className="text-gray-500">Pending Materials</p>
+                  <p className={`font-semibold ${result.factors.pending_materials > 3 ? 'text-orange-600' : ''}`}>
+                    {result.factors.pending_materials}
+                  </p>
                 </div>
               </div>
 

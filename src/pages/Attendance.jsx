@@ -10,6 +10,7 @@ import { LocationIcon, CheckIcon, ClockIcon, UserIcon, FolderIcon, ClipboardIcon
 import { geolocation } from '../utils/geolocation';
 import { formatTime, formatDate } from '../utils/helpers';
 import { api } from '../services/api';
+import { supabase } from '../lib/supabaseClient';
 import { mockSiteLocations, mockAttendance, mockProjects, mockDPRs } from '../data/mockData';
 
 const Attendance = () => {
@@ -26,6 +27,11 @@ const Attendance = () => {
   const [todayAttendance, setTodayAttendance] = useState(null);
   const [attendanceHistory, setAttendanceHistory] = useState([]);
   const [usingMockData, setUsingMockData] = useState(false);
+
+  // Geofence validation states
+  const [geofenceStatus, setGeofenceStatus] = useState(null); // 'inside', 'outside', 'checking', null
+  const [assignedProject, setAssignedProject] = useState(null);
+  const [distanceToSite, setDistanceToSite] = useState(null);
 
   // States for Project Manager view
   const [workers, setWorkers] = useState([]);
@@ -44,6 +50,13 @@ const Attendance = () => {
   const [taskWorker, setTaskWorker] = useState(null);
   const [currentTask, setCurrentTask] = useState('');
   const [savingTask, setSavingTask] = useState(false);
+
+  // States for Add Worker
+  const [isAddWorkerModalOpen, setIsAddWorkerModalOpen] = useState(false);
+  const [newWorkerName, setNewWorkerName] = useState('');
+  const [newWorkerUsername, setNewWorkerUsername] = useState('');
+  const [newWorkerPassword, setNewWorkerPassword] = useState('');
+  const [addingWorker, setAddingWorker] = useState(false);
 
   // Predefined tasks for quick selection
   const predefinedTasks = [
@@ -228,29 +241,76 @@ const Attendance = () => {
   };
 
   const handleCheckIn = async () => {
+    setGeofenceStatus('checking');
+    setError('');
+
     const position = await getCurrentPosition();
-    if (!position) return;
-
-    const projectLocation = mockSiteLocations['proj-1'];
-    const isInGeofence = geolocation.isWithinGeofence(
-      position.latitude,
-      position.longitude,
-      projectLocation.lat,
-      projectLocation.lon,
-      projectLocation.radius
-    );
-
-    if (!isInGeofence) {
-      setError('You are not within the project site boundary. Please move closer to the site.');
+    if (!position) {
+      setGeofenceStatus(null);
       return;
     }
 
     try {
+      // Fetch worker's assigned project from Supabase
+      let projectLocation = null;
+      let projectId = null;
+      let projectName = '';
+      let geofenceRadius = 100; // default
+
+      // First try to get worker's assigned project from Supabase
+      const { data: workerData, error: workerError } = await supabase
+        .from('workers')
+        .select('project_id, projects(id, name, location_lat, location_lng, geofence_radius)')
+        .eq('name', user.name)
+        .single();
+
+      if (!workerError && workerData?.projects) {
+        const project = workerData.projects;
+        if (project.location_lat && project.location_lng) {
+          projectLocation = {
+            lat: project.location_lat,
+            lon: project.location_lng
+          };
+          projectId = project.id;
+          projectName = project.name;
+          geofenceRadius = project.geofence_radius || 100;
+          setAssignedProject(project);
+        }
+      }
+
+      // Fallback to mock data if no project found
+      if (!projectLocation) {
+        projectLocation = mockSiteLocations['proj-1'];
+        geofenceRadius = projectLocation.radius || 100;
+        projectId = '11111111-1111-1111-1111-111111111111';
+        projectName = 'Residential Complex - Tower A';
+        setUsingMockData(true);
+      }
+
+      // Calculate distance to site
+      const distance = geolocation.calculateDistance(
+        position.latitude,
+        position.longitude,
+        projectLocation.lat,
+        projectLocation.lon
+      );
+      setDistanceToSite(Math.round(distance));
+
+      // Check if within geofence
+      const isInGeofence = distance <= geofenceRadius;
+      setGeofenceStatus(isInGeofence ? 'inside' : 'outside');
+
+      if (!isInGeofence) {
+        setError(`You are ${Math.round(distance)}m from ${projectName}. Please move within ${geofenceRadius}m of the site to check in.`);
+        return;
+      }
+
+      // Proceed with check-in
       const attendanceData = {
         user_id: user.id,
         user_name: user.name,
         role: user.role,
-        project_id: '11111111-1111-1111-1111-111111111111',
+        project_id: projectId,
         location: {
           lat: position.latitude,
           lon: position.longitude,
@@ -270,6 +330,19 @@ const Attendance = () => {
         setTodayAttendance(newRecord);
         setIsCheckedIn(true);
       } else {
+        // Also update worker's current_location in Supabase
+        await supabase
+          .from('workers')
+          .update({
+            current_location: {
+              lat: position.latitude,
+              lon: position.longitude,
+              accuracy: position.accuracy
+            },
+            location_updated_at: new Date().toISOString()
+          })
+          .eq('name', user.name);
+
         const result = await api.attendance.checkIn(attendanceData);
         setTodayAttendance(result);
         setIsCheckedIn(true);
@@ -278,6 +351,7 @@ const Attendance = () => {
       setError('');
     } catch (err) {
       setError('Failed to check in. Please try again.');
+      setGeofenceStatus(null);
       console.error(err);
     }
   };
@@ -443,6 +517,68 @@ const Attendance = () => {
     setCurrentTask(prev => prev ? `${prev}\n${task}` : task);
   };
 
+  // Handle adding new worker
+  const handleAddWorker = async () => {
+    if (!newWorkerName.trim()) {
+      setError('Please enter the worker name');
+      return;
+    }
+
+    // Auto-generate username from name if not provided
+    const username = newWorkerUsername.trim() || newWorkerName.toLowerCase().replace(/\s+/g, '');
+    // Default password if not provided
+    const password = newWorkerPassword.trim() || 'worker123';
+
+    setAddingWorker(true);
+    setError('');
+
+    try {
+      if (usingMockData) {
+        // Add to local mock data
+        const newWorker = {
+          id: `w${Date.now()}`,
+          name: newWorkerName.trim(),
+          username: username,
+          role: 'Site Worker',
+          project_id: null,
+          is_active: true
+        };
+        setWorkers(prev => [...prev, newWorker]);
+        setAssignmentSuccess(`Worker "${newWorkerName}" added successfully!`);
+      } else {
+        // Add to Supabase
+        const newWorker = await api.workers.create({
+          name: newWorkerName.trim(),
+          username: username,
+          password: password
+        });
+
+        // Refresh workers list
+        const updatedWorkers = await api.workers.getAll();
+        if (updatedWorkers && updatedWorkers.length > 0) {
+          setWorkers(updatedWorkers);
+        } else {
+          setWorkers(prev => [...prev, newWorker]);
+        }
+        setAssignmentSuccess(`Worker "${newWorkerName}" added to database!`);
+      }
+
+      // Reset form and close modal
+      setNewWorkerName('');
+      setNewWorkerUsername('');
+      setNewWorkerPassword('');
+      setIsAddWorkerModalOpen(false);
+
+      // Clear success message after 3 seconds
+      setTimeout(() => setAssignmentSuccess(''), 3000);
+    } catch (err) {
+      console.error('Failed to add worker:', err);
+      setError('Failed to add worker. Please try again.');
+    } finally {
+      setAddingWorker(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
@@ -466,9 +602,17 @@ const Attendance = () => {
             <h1 className="text-2xl md:text-3xl font-bold text-gray-900">Worker Management</h1>
             <p className="text-gray-600 mt-1">Monitor site workers, attendance and their daily reports</p>
           </div>
-          {usingMockData && (
-            <Badge variant="warning">Demo Data</Badge>
-          )}
+          <div className="flex items-center gap-3">
+            <Button
+              onClick={() => setIsAddWorkerModalOpen(true)}
+              icon={<UserIcon className="w-4 h-4" />}
+            >
+              Add Worker
+            </Button>
+            {usingMockData && (
+              <Badge variant="warning">Demo Data</Badge>
+            )}
+          </div>
         </div>
 
         {/* Success/Error Messages */}
@@ -807,6 +951,93 @@ const Attendance = () => {
             </div>
           </div>
         </Modal>
+
+        {/* Add Worker Modal */}
+        <Modal
+          isOpen={isAddWorkerModalOpen}
+          onClose={() => {
+            setIsAddWorkerModalOpen(false);
+            setNewWorkerName('');
+            setNewWorkerUsername('');
+            setNewWorkerPassword('');
+            setError('');
+          }}
+          title="Add New Worker"
+          size="md"
+        >
+          <div className="space-y-4">
+            {/* Worker Name */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Worker Name <span className="text-red-500">*</span>
+              </label>
+              <input
+                type="text"
+                value={newWorkerName}
+                onChange={(e) => setNewWorkerName(e.target.value)}
+                placeholder="Enter full name (e.g., Ramesh Kumar)"
+                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+              />
+            </div>
+
+            {/* Username */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Username
+              </label>
+              <input
+                type="text"
+                value={newWorkerUsername}
+                onChange={(e) => setNewWorkerUsername(e.target.value)}
+                placeholder="Auto-generated from name if left empty"
+                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+              />
+              <p className="text-xs text-gray-500 mt-1">
+                Used for login. Leave empty to auto-generate from name.
+              </p>
+            </div>
+
+            {/* Password */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Password
+              </label>
+              <input
+                type="text"
+                value={newWorkerPassword}
+                onChange={(e) => setNewWorkerPassword(e.target.value)}
+                placeholder="Default: worker123"
+                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+              />
+              <p className="text-xs text-gray-500 mt-1">
+                Leave empty for default password: worker123
+              </p>
+            </div>
+
+            {/* Action Buttons */}
+            <div className="flex justify-end gap-3 pt-2">
+              <Button
+                onClick={() => {
+                  setIsAddWorkerModalOpen(false);
+                  setNewWorkerName('');
+                  setNewWorkerUsername('');
+                  setNewWorkerPassword('');
+                  setError('');
+                }}
+                variant="outline"
+              >
+                Cancel
+              </Button>
+              <Button
+                onClick={handleAddWorker}
+                disabled={addingWorker || !newWorkerName.trim()}
+                variant="primary"
+              >
+                {addingWorker ? 'Adding...' : 'Add Worker'}
+              </Button>
+            </div>
+          </div>
+        </Modal>
       </div>
     );
   }
@@ -874,6 +1105,47 @@ const Attendance = () => {
                       Accuracy: ±{currentLocation.accuracy.toFixed(0)} meters
                     </p>
                   </div>
+                </div>
+              </div>
+            )}
+
+            {/* Geofence Status Indicator */}
+            {geofenceStatus && (
+              <div className={`px-4 py-3 rounded-lg mb-4 text-sm ${geofenceStatus === 'checking'
+                  ? 'bg-yellow-50 border border-yellow-200'
+                  : geofenceStatus === 'inside'
+                    ? 'bg-green-50 border border-green-200'
+                    : 'bg-red-50 border border-red-200'
+                }`}>
+                <div className="flex items-center gap-3">
+                  {geofenceStatus === 'checking' ? (
+                    <>
+                      <Loader className="w-5 h-5 text-yellow-600" />
+                      <span className="text-yellow-800 font-medium">Checking your location against site boundary...</span>
+                    </>
+                  ) : geofenceStatus === 'inside' ? (
+                    <>
+                      <div className="w-3 h-3 bg-green-500 rounded-full animate-pulse"></div>
+                      <div>
+                        <span className="text-green-800 font-medium">✓ Within Site Boundary</span>
+                        {distanceToSite !== null && (
+                          <span className="text-green-600 text-xs ml-2">({distanceToSite}m from site center)</span>
+                        )}
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="w-3 h-3 bg-red-500 rounded-full"></div>
+                      <div>
+                        <span className="text-red-800 font-medium">✗ Outside Site Boundary</span>
+                        {distanceToSite !== null && assignedProject && (
+                          <span className="text-red-600 text-xs ml-2">
+                            ({distanceToSite}m away, need to be within {assignedProject.geofence_radius || 100}m)
+                          </span>
+                        )}
+                      </div>
+                    </>
+                  )}
                 </div>
               </div>
             )}

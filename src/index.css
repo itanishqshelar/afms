@@ -13,3 +13,45 @@
     touch-action: none;
   }
 }
+
+/* Google Translate Widget Styling */
+.translate-widget .goog-te-gadget {
+  font-family: inherit !important;
+  font-size: 12px !important;
+}
+
+.translate-widget .goog-te-gadget-simple {
+  background-color: #f3f4f6 !important;
+  border: 1px solid #e5e7eb !important;
+  border-radius: 8px !important;
+  padding: 6px 10px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+}
+
+.translate-widget .goog-te-gadget-simple .goog-te-menu-value {
+  color: #374151 !important;
+  font-size: 13px !important;
+}
+
+.translate-widget .goog-te-gadget-simple .goog-te-menu-value span {
+  color: #374151 !important;
+}
+
+.translate-widget .goog-te-gadget-icon {
+  display: none !important;
+}
+
+/* Hide Google Translate top bar */
+.skiptranslate {
+  display: none !important;
+}
+
+body {
+  top: 0 !important;
+}
+
+/* Style the translate dropdown */
+.goog-te-menu-frame {
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1) !important;
+}

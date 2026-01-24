@@ -12,10 +12,12 @@ import {
   LogoutIcon,
   MenuIcon,
   UserIcon,
-  BrainIcon
+  BrainIcon,
+  MapIcon
 } from '../ui/Icons';
 import OfflineBanner from '../ui/OfflineBanner';
 import PWAInstallPrompt from './PWAInstallPrompt';
+import GoogleTranslate from '../ui/GoogleTranslate';
 
 export const Layout = ({ children }) => {
   const { user, logout } = useAuth();
@@ -28,6 +30,7 @@ export const Layout = ({ children }) => {
     const baseItems = [
       { path: '/dashboard', label: 'Dashboard', icon: HomeIcon, roles: ['all'] },
       { path: '/attendance', label: 'Attendance', icon: ClockIcon, roles: ['Site Engineer', 'Project Manager'] },
+      { path: '/site-map', label: 'Site Map', icon: MapIcon, roles: ['Site Engineer', 'Project Manager', 'Owner'] },
       { path: '/dpr', label: 'Daily Report', icon: ClipboardIcon, roles: ['Site Engineer', 'Site Worker'] },
       { path: '/materials', label: 'Materials', icon: BoxIcon, roles: ['Site Engineer', 'Project Manager', 'Accounts'] },
       { path: '/projects', label: 'Projects', icon: FolderIcon, roles: ['Site Engineer', 'Project Manager', 'Owner'] },
@@ -82,6 +85,10 @@ export const Layout = ({ children }) => {
         <div className="p-4 border-b border-gray-200">
           <h1 className="text-xl font-bold text-primary-600">Construction FMS</h1>
           <p className="text-xs text-gray-500 mt-1">Field Management System</p>
+          {/* Google Translate Widget */}
+          <div className="mt-3 translate-widget">
+            <GoogleTranslate />
+          </div>
         </div>
 
         {/* User Info */}
