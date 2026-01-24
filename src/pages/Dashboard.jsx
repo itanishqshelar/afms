@@ -12,7 +12,6 @@ import {
   FolderIcon,
   BoxIcon,
   CheckIcon,
-  TrendingUpIcon,
   AlertIcon,
   LocationIcon
 } from '../components/ui/Icons';
@@ -35,18 +34,24 @@ const Dashboard = () => {
   const [pendingRequests, setPendingRequests] = useState([]);
   const [usingMockData, setUsingMockData] = useState(false);
 
-  // Attendance states for Site Worker
-  const [isCheckedIn, setIsCheckedIn] = useState(false);
-  const [currentLocation, setCurrentLocation] = useState(null);
-  const [locationLoading, setLocationLoading] = useState(false);
-  const [attendanceError, setAttendanceError] = useState('');
-  const [todayAttendance, setTodayAttendance] = useState(null);
-
-  // Worker assignment info
+  // Site Engineer assignment info
   const [workerInfo, setWorkerInfo] = useState(null);
   const [assignedProject, setAssignedProject] = useState(null);
 
-  const isSiteWorker = user?.role === 'Site Worker';
+  // Attendance states for Site Engineer
+  const [isCheckedIn, setIsCheckedIn] = useState(false);
+  const [todayAttendance, setTodayAttendance] = useState(null);
+  const [locationLoading, setLocationLoading] = useState(false);
+  const [attendanceError, setAttendanceError] = useState('');
+  const [currentLocation, setCurrentLocation] = useState(null);
+  const [attendanceHistory, setAttendanceHistory] = useState([]);
+
+  // Workers assigned to Site Engineer's project (for Site Engineer view)
+  const [projectWorkers, setProjectWorkers] = useState([]);
+
+  const isSiteEngineer = user?.role === 'Site Engineer';
+  const isWorker = user?.role === 'Worker';
+  const showGPSAttendance = isSiteEngineer || isWorker;
 
   // Fetch dashboard data
   useEffect(() => {
@@ -55,9 +60,9 @@ const Dashboard = () => {
         setLoading(true);
         setError(null);
 
-        if (isSiteWorker) {
-          // For Site Workers, fetch attendance data
-          await loadAttendanceData();
+        if (showGPSAttendance) {
+          // For Site Engineers and Workers, fetch assigned project and task data
+          await loadSiteEngineerData();
         } else {
           // For other roles, fetch dashboard stats
           const [statsData, projectsData, requestsData] = await Promise.all([
@@ -74,7 +79,7 @@ const Dashboard = () => {
       } catch (err) {
         console.warn('Failed to fetch from Supabase, using mock data:', err);
 
-        if (!isSiteWorker) {
+        if (!showGPSAttendance) {
           // Fallback to mock data
           const mockActiveProjects = mockProjects.filter(p => p.status === 'active').length;
           const mockTodayAttendance = mockAttendance.length;
@@ -97,31 +102,16 @@ const Dashboard = () => {
     };
 
     fetchDashboardData();
-  }, [isSiteWorker]);
+  }, [showGPSAttendance]);
 
-  // Load attendance data for Site Workers
-  const loadAttendanceData = async () => {
+  // Load data for Site Engineers and Workers
+  const loadSiteEngineerData = async () => {
     try {
-      const [attendanceData, workersData, projectsData] = await Promise.all([
-        api.attendance.getAll(),
+      const [workersData, projectsData, attendanceData] = await Promise.all([
         api.workers.getAll(),
-        api.projects.getAll()
+        api.projects.getAll(),
+        api.attendance.getAll()
       ]);
-
-      const today = new Date().toISOString().split('T')[0];
-      const userRecords = attendanceData.filter(r =>
-        (r.user_id === user.id || r.user_name === user.name)
-      );
-
-      const todayRecord = userRecords.find(r => {
-        const recordDate = r.check_in?.split('T')[0];
-        return recordDate === today;
-      });
-
-      if (todayRecord) {
-        setTodayAttendance(todayRecord);
-        setIsCheckedIn(!todayRecord.check_out);
-      }
 
       // Find worker info by username or name
       const workerData = workersData?.find(w =>
@@ -140,24 +130,28 @@ const Dashboard = () => {
         }
       }
 
-      setUsingMockData(false);
-    } catch (err) {
-      console.warn('Failed to fetch from Supabase, using mock data:', err);
-
+      // Check today's attendance
       const today = new Date().toISOString().split('T')[0];
-      const userRecords = mockAttendance.filter(r =>
-        r.userName === user.name || r.userId === user.id
-      );
+      const userRecords = attendanceData?.filter(r =>
+        (r.user_id === user.id || r.user_name === user.name)
+      ) || [];
 
       const todayRecord = userRecords.find(r => {
-        const recordDate = r.checkIn?.split('T')[0];
+        const recordDate = r.check_in?.split('T')[0];
         return recordDate === today;
       });
 
       if (todayRecord) {
         setTodayAttendance(todayRecord);
-        setIsCheckedIn(!todayRecord.checkOut);
+        setIsCheckedIn(!todayRecord.check_out);
       }
+
+      // Set attendance history (last 10 records)
+      setAttendanceHistory(userRecords.slice(0, 10));
+
+      setUsingMockData(false);
+    } catch (err) {
+      console.warn('Failed to fetch from Supabase, using mock data:', err);
 
       // Mock worker data
       setWorkerInfo({
@@ -175,7 +169,7 @@ const Dashboard = () => {
     }
   };
 
-  // GPS location functions
+  // Get current GPS position
   const getCurrentPosition = async () => {
     setLocationLoading(true);
     setAttendanceError('');
@@ -192,19 +186,38 @@ const Dashboard = () => {
     }
   };
 
+  // Handle Check In
   const handleCheckIn = async () => {
-    const position = await getCurrentPosition();
-    if (!position) return;
-
-    // Geofence check removed - workers can check in from any location
-    // Location will still be tracked and visible on admin dashboard
+    setLocationLoading(true);
+    setAttendanceError('');
 
     try {
+      const position = await geolocation.getCurrentPosition();
+
+      // Check if within project geofence (if project has coordinates)
+      if (assignedProject?.latitude && assignedProject?.longitude) {
+        const geofenceRadius = assignedProject.geofence_radius || 100; // Default 100m
+        const isWithin = geolocation.isWithinGeofence(
+          position.latitude,
+          position.longitude,
+          assignedProject.latitude,
+          assignedProject.longitude,
+          geofenceRadius
+        );
+
+        if (!isWithin) {
+          setAttendanceError(`You must be within ${geofenceRadius}m of the project site to check in. Current distance: ${Math.round(geolocation.calculateDistance(position.latitude, position.longitude, assignedProject.latitude, assignedProject.longitude))}m`);
+          setLocationLoading(false);
+          return;
+        }
+      }
+
       const attendanceData = {
         user_id: user.id,
         user_name: user.name,
         role: user.role,
-        project_id: workerInfo?.project_id || '11111111-1111-1111-1111-111111111111',
+        project_id: workerInfo?.project_id || null,
+        worker_id: user.workerId || workerInfo?.id || null, // Include worker_id for tracking
         location: {
           lat: position.latitude,
           lon: position.longitude,
@@ -217,31 +230,12 @@ const Dashboard = () => {
         const newRecord = {
           id: `att-${Date.now()}`,
           ...attendanceData,
-          check_in: new Date().toISOString(),
-          userName: user.name,
-          checkIn: new Date().toISOString()
+          check_in: new Date().toISOString()
         };
         setTodayAttendance(newRecord);
         setIsCheckedIn(true);
-
-        // Update mock worker location
-        if (workerInfo) {
-          setWorkerInfo(prev => ({
-            ...prev,
-            current_location: {
-              lat: position.latitude,
-              lon: position.longitude,
-              accuracy: position.accuracy
-            },
-            location_updated_at: new Date().toISOString()
-          }));
-        }
       } else {
-        const result = await api.attendance.checkIn(attendanceData);
-        setTodayAttendance(result);
-        setIsCheckedIn(true);
-
-        // Push location to workers table
+        // Update worker location
         if (workerInfo?.id) {
           try {
             await api.workers.updateLocation(workerInfo.id, {
@@ -249,46 +243,40 @@ const Dashboard = () => {
               lon: position.longitude,
               accuracy: position.accuracy
             });
-
-            // Update local state
-            setWorkerInfo(prev => ({
-              ...prev,
-              current_location: {
-                lat: position.latitude,
-                lon: position.longitude,
-                accuracy: position.accuracy
-              },
-              location_updated_at: new Date().toISOString()
-            }));
           } catch (locErr) {
             console.warn('Failed to update worker location:', locErr);
           }
         }
-      }
 
-      setAttendanceError('');
+        const result = await api.attendance.checkIn(attendanceData);
+        setTodayAttendance(result);
+        setIsCheckedIn(true);
+      }
     } catch (err) {
-      setAttendanceError('Failed to check in. Please try again.');
+      setAttendanceError(err.message || 'Failed to check in. Please try again.');
       console.error(err);
+    } finally {
+      setLocationLoading(false);
     }
   };
 
+  // Handle Check Out
   const handleCheckOut = async () => {
-    const position = await getCurrentPosition();
-    if (!position) return;
+    setLocationLoading(true);
+    setAttendanceError('');
 
     try {
+      await geolocation.getCurrentPosition();
+
       if (usingMockData) {
-        const checkInTime = new Date(todayAttendance.check_in || todayAttendance.checkIn);
+        const checkInTime = new Date(todayAttendance.check_in);
         const checkOutTime = new Date();
         const workHours = ((checkOutTime - checkInTime) / (1000 * 60 * 60)).toFixed(2);
 
         const updatedRecord = {
           ...todayAttendance,
           check_out: checkOutTime.toISOString(),
-          checkOut: checkOutTime.toISOString(),
           work_hours: parseFloat(workHours),
-          workHours: parseFloat(workHours),
           status: 'present'
         };
 
@@ -298,11 +286,12 @@ const Dashboard = () => {
         const result = await api.attendance.checkOut(todayAttendance.id);
         setTodayAttendance(result);
         setIsCheckedIn(false);
-        await loadAttendanceData();
       }
     } catch (err) {
-      setAttendanceError('Failed to check out. Please try again.');
+      setAttendanceError(err.message || 'Failed to check out. Please try again.');
       console.error(err);
+    } finally {
+      setLocationLoading(false);
     }
   };
 
@@ -362,215 +351,258 @@ const Dashboard = () => {
     );
   }
 
-  // Site Worker PWA-style view
-  if (isSiteWorker) {
+  // Site Engineer / Worker Dashboard - Integrated GPS Attendance
+  if (showGPSAttendance) {
     return (
-      <div className="space-y-6">
-        {/* Welcome Section */}
-        <div>
-          <h1 className="text-2xl md:text-3xl font-bold text-gray-900">
-            Welcome back, {user?.name}!
-          </h1>
-          <p className="text-gray-600 mt-1">
-            Mark your attendance and manage your tasks.
-          </p>
-          <div className="flex items-center gap-2 mt-2">
-            <div className={`w-3 h-3 rounded-full ${isOnline ? 'bg-green-500' : 'bg-red-500'}`} />
-            <span className="text-sm text-gray-600">
-              {isOnline ? 'Connected' : 'Offline Mode'}
-            </span>
-            {usingMockData && (
-              <Badge variant="warning" className="ml-2">Demo Data</Badge>
-            )}
+      <div className="space-y-4 pb-4">
+        {/* Welcome Header */}
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-xl md:text-2xl font-bold text-gray-900">
+              Hi, {user?.name?.split(' ')[0]}!
+            </h1>
+            <p className="text-sm text-gray-600 mt-1">
+              {isWorker ? 'Mark your attendance' : 'Mark attendance and view your assignments'}
+            </p>
           </div>
+          {usingMockData && (
+            <Badge variant="warning">Demo Data</Badge>
+          )}
         </div>
 
-        {/* Assigned Project & Daily Task Card */}
-        <Card>
-          <CardContent>
-            <div className="space-y-4">
-              {/* Assigned Project */}
-              <div className="flex items-start gap-3 p-4 bg-gradient-to-r from-blue-50 to-indigo-50 rounded-lg border border-blue-100">
-                <div className="w-10 h-10 bg-blue-500 rounded-lg flex items-center justify-center flex-shrink-0">
-                  <FolderIcon className="w-5 h-5 text-white" />
+        {/* Project & Task Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {/* Assigned Project Card */}
+          <Card className="border-l-4 border-l-blue-500">
+            <CardContent>
+              <div className="flex items-start gap-3">
+                <div className="w-12 h-12 bg-blue-100 rounded-xl flex items-center justify-center flex-shrink-0">
+                  <FolderIcon className="w-6 h-6 text-blue-600" />
                 </div>
-                <div className="flex-1">
-                  <p className="text-xs font-medium text-blue-600 uppercase tracking-wide">Assigned Project</p>
+                <div className="flex-1 min-w-0">
+                  <p className="text-xs font-semibold text-blue-600 uppercase tracking-wider">Project</p>
                   {assignedProject ? (
                     <>
-                      <h3 className="text-lg font-bold text-gray-900 mt-1">{assignedProject.name}</h3>
-                      <p className="text-sm text-gray-600">{assignedProject.location}</p>
-                      <div className="flex items-center gap-3 mt-2">
-                        <Badge variant="info">{assignedProject.progress}% Complete</Badge>
-                        <Badge variant="success">{assignedProject.status}</Badge>
+                      <h3 className="text-lg font-bold text-gray-900 truncate">{assignedProject.name}</h3>
+                      <p className="text-sm text-gray-500 flex items-center gap-1 mt-1">
+                        <LocationIcon className="w-3 h-3" />
+                        <span className="truncate">{assignedProject.location}</span>
+                      </p>
+                      <div className="flex items-center gap-2 mt-2">
+                        <div className="flex-1 bg-gray-200 rounded-full h-2">
+                          <div
+                            className="bg-blue-500 h-2 rounded-full transition-all"
+                            style={{ width: `${assignedProject.progress || 0}%` }}
+                          />
+                        </div>
+                        <span className="text-xs font-medium text-gray-600">{assignedProject.progress || 0}%</span>
                       </div>
                     </>
                   ) : (
-                    <p className="text-gray-500 mt-1">No project assigned yet</p>
+                    <p className="text-gray-500 text-sm mt-1">No project assigned</p>
                   )}
                 </div>
               </div>
+            </CardContent>
+          </Card>
 
-              {/* Daily Task */}
-              <div className="flex items-start gap-3 p-4 bg-gradient-to-r from-amber-50 to-orange-50 rounded-lg border border-amber-100">
-                <div className="w-10 h-10 bg-amber-500 rounded-lg flex items-center justify-center flex-shrink-0">
-                  <ClockIcon className="w-5 h-5 text-white" />
+          {/* Task Card */}
+          <Card className="border-l-4 border-l-amber-500">
+            <CardContent>
+              <div className="flex items-start gap-3">
+                <div className="w-12 h-12 bg-amber-100 rounded-xl flex items-center justify-center flex-shrink-0">
+                  <ClockIcon className="w-6 h-6 text-amber-600" />
                 </div>
-                <div className="flex-1">
-                  <p className="text-xs font-medium text-amber-600 uppercase tracking-wide">Today's Task</p>
+                <div className="flex-1 min-w-0">
+                  <p className="text-xs font-semibold text-amber-600 uppercase tracking-wider">Task</p>
                   {workerInfo?.daily_task ? (
                     <div className="mt-1">
-                      <p className="text-gray-900 font-medium whitespace-pre-wrap">{workerInfo.daily_task}</p>
+                      <p className="text-gray-900 font-medium whitespace-pre-wrap text-sm leading-relaxed">
+                        {workerInfo.daily_task}
+                      </p>
+                      <p className="text-xs text-gray-400 mt-2 flex items-center gap-1">
+                        <CheckIcon className="w-3 h-3 text-green-500" />
+                        Assigned by Project Manager
+                      </p>
                     </div>
                   ) : (
-                    <p className="text-gray-500 mt-1">No task assigned for today</p>
+                    <p className="text-gray-500 text-sm mt-1">No task assigned</p>
                   )}
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Quick Actions */}
+        <div className="grid grid-cols-2 gap-3">
+          <button
+            onClick={() => navigate('/dpr')}
+            className="flex items-center justify-center gap-2 p-4 bg-green-50 hover:bg-green-100 rounded-xl transition-colors border border-green-200"
+          >
+            <CheckIcon className="w-5 h-5 text-green-600" />
+            <span className="text-sm font-semibold text-gray-700">Submit DPR</span>
+          </button>
+          <button
+            onClick={() => navigate('/projects')}
+            className="flex items-center justify-center gap-2 p-4 bg-blue-50 hover:bg-blue-100 rounded-xl transition-colors border border-blue-200"
+          >
+            <FolderIcon className="w-5 h-5 text-blue-600" />
+            <span className="text-sm font-semibold text-gray-700">View Projects</span>
+          </button>
+        </div>
+
+        {/* GPS Attendance Card */}
+        <Card>
+          <CardContent>
+            <div className="py-4">
+              <div className="text-center">
+                <div className={`inline-flex w-20 h-20 rounded-full ${isCheckedIn ? 'bg-green-100' : 'bg-gray-100'} items-center justify-center mb-4`}>
+                  {isCheckedIn ? (
+                    <CheckIcon className="w-10 h-10 text-green-600" />
+                  ) : (
+                    <ClockIcon className="w-10 h-10 text-gray-400" />
+                  )}
+                </div>
+
+                <h2 className="text-xl font-semibold text-gray-900 mb-4">
+                  {isCheckedIn ? 'You are checked in' : 'Not checked in'}
+                </h2>
+
+                {attendanceError && (
+                  <div className="bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-lg mb-4 text-sm">
+                    {attendanceError}
+                  </div>
+                )}
+
+                {currentLocation && (
+                  <div className="bg-blue-50 border border-blue-200 px-4 py-3 rounded-lg mb-4 text-sm text-left">
+                    <div className="flex items-start gap-2">
+                      <LocationIcon className="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5" />
+                      <div>
+                        <p className="font-medium text-blue-900">Current Location</p>
+                        <p className="text-blue-700">
+                          Lat: {currentLocation.latitude.toFixed(6)}, Lon: {currentLocation.longitude.toFixed(6)}
+                        </p>
+                        <p className="text-blue-600 text-xs mt-1">
+                          Accuracy: ±{currentLocation.accuracy.toFixed(0)} meters
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex gap-3 justify-center">
+                  {!isCheckedIn ? (
+                    <Button
+                      onClick={handleCheckIn}
+                      disabled={locationLoading}
+                      variant="success"
+                      size="lg"
+                      icon={<LocationIcon className="w-5 h-5" />}
+                    >
+                      {locationLoading ? 'Getting Location...' : 'Check In'}
+                    </Button>
+                  ) : (
+                    <Button
+                      onClick={handleCheckOut}
+                      disabled={locationLoading}
+                      variant="danger"
+                      size="lg"
+                      icon={<LocationIcon className="w-5 h-5" />}
+                    >
+                      {locationLoading ? 'Getting Location...' : 'Check Out'}
+                    </Button>
+                  )}
+
+                  <Button
+                    onClick={getCurrentPosition}
+                    disabled={locationLoading}
+                    variant="outline"
+                    size="lg"
+                    icon={<LocationIcon className="w-5 h-5" />}
+                  >
+                    Refresh Location
+                  </Button>
                 </div>
               </div>
             </div>
           </CardContent>
         </Card>
 
-        {/* Quick Actions - Above Attendance */}
-        <Card>
-          <CardTitle>Quick Actions</CardTitle>
-          <CardContent>
-            <div className="grid grid-cols-2 gap-3 mt-4">
-              <button className="flex flex-col items-center justify-center p-4 bg-green-50 hover:bg-green-100 rounded-lg transition-colors">
-                <CheckIcon className="w-8 h-8 text-green-600 mb-2" />
-                <span className="text-sm font-medium text-gray-700">Submit DPR</span>
-              </button>
-              <button className="flex flex-col items-center justify-center p-4 bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors">
-                <FolderIcon className="w-8 h-8 text-blue-600 mb-2" />
-                <span className="text-sm font-medium text-gray-700">View Projects</span>
-              </button>
-            </div>
-          </CardContent>
-        </Card>
+        {/* Attendance History */}
+        {attendanceHistory.length > 0 && (
+          <Card>
+            <CardTitle>Attendance History</CardTitle>
+            <CardContent>
+              <div className="space-y-3 mt-4">
+                {attendanceHistory.map((record, index) => {
+                  const checkIn = record.check_in;
+                  const checkOut = record.check_out;
+                  const workHours = record.work_hours;
+                  const recordDate = checkIn?.split('T')[0];
 
-        {/* Attendance Card - Integrated */}
-        <Card>
-          <CardContent>
-            <div className="text-center py-6">
-              <div className={`inline-flex w-20 h-20 rounded-full ${isCheckedIn ? 'bg-green-100' : 'bg-gray-100'} items-center justify-center mb-4`}>
-                {isCheckedIn ? (
-                  <CheckIcon className="w-10 h-10 text-green-600" />
-                ) : (
-                  <ClockIcon className="w-10 h-10 text-gray-400" />
-                )}
+                  return (
+                    <div key={record.id || index} className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
+                      <div className="flex-1">
+                        <p className="font-medium text-gray-900">{formatDate(recordDate, 'date')}</p>
+                        <div className="flex items-center gap-4 mt-1 text-sm text-gray-600">
+                          <span>In: {formatTime(checkIn)}</span>
+                          {checkOut && <span>Out: {formatTime(checkOut)}</span>}
+                          {workHours && (
+                            <span className="text-green-600 font-medium">
+                              {workHours.toFixed(2)}h
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Badge variant={checkOut ? 'success' : 'info'}>
+                          {checkOut ? 'Complete' : 'Active'}
+                        </Badge>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
+            </CardContent>
+          </Card>
+        )}
 
-              <h2 className="text-xl font-semibold text-gray-900 mb-2">
-                {isCheckedIn ? 'You are checked in' : 'Not checked in'}
-              </h2>
-
-              {todayAttendance && (
-                <div className="text-sm text-gray-600 mb-4">
-                  <p>Check-in time: {formatTime(getProp(todayAttendance, 'check_in', 'checkIn'))}</p>
-                  {getProp(todayAttendance, 'check_out', 'checkOut') && (
-                    <>
-                      <p>Check-out time: {formatTime(getProp(todayAttendance, 'check_out', 'checkOut'))}</p>
-                      <p className="font-medium text-green-600 mt-2">
-                        Work hours: {getProp(todayAttendance, 'work_hours', 'workHours')} hours
-                      </p>
-                    </>
-                  )}
+        {/* Instructions */}
+        <Card>
+          <CardTitle>How GPS Attendance Works</CardTitle>
+          <CardContent>
+            <div className="space-y-3 mt-4 text-sm text-gray-600">
+              <div className="flex items-start gap-3">
+                <div className="w-6 h-6 bg-primary-100 rounded-full flex items-center justify-center flex-shrink-0">
+                  <span className="text-primary-600 font-bold text-xs">1</span>
                 </div>
-              )}
-
-              {attendanceError && (
-                <div className="bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-lg mb-4 text-sm">
-                  {attendanceError}
-                </div>
-              )}
-
-              {currentLocation && (
-                <div className="bg-blue-50 border border-blue-200 px-4 py-3 rounded-lg mb-4 text-sm text-left">
-                  <div className="flex items-start gap-2">
-                    <LocationIcon className="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5" />
-                    <div>
-                      <p className="font-medium text-blue-900">Current Location</p>
-                      <p className="text-blue-700">
-                        Lat: {currentLocation.latitude.toFixed(6)},
-                        Lon: {currentLocation.longitude.toFixed(6)}
-                      </p>
-                      <p className="text-blue-600 text-xs mt-1">
-                        Accuracy: ±{currentLocation.accuracy.toFixed(0)} meters
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              <div className="flex gap-3 justify-center mb-6">
-                {!isCheckedIn ? (
-                  <Button
-                    onClick={handleCheckIn}
-                    disabled={locationLoading}
-                    variant="success"
-                    size="lg"
-                    icon={<LocationIcon className="w-5 h-5" />}
-                  >
-                    {locationLoading ? 'Getting Location...' : 'Check In'}
-                  </Button>
-                ) : (
-                  <Button
-                    onClick={handleCheckOut}
-                    disabled={locationLoading}
-                    variant="danger"
-                    size="lg"
-                    icon={<LocationIcon className="w-5 h-5" />}
-                  >
-                    {locationLoading ? 'Getting Location...' : 'Check Out'}
-                  </Button>
-                )}
-
-                <Button
-                  onClick={getCurrentPosition}
-                  disabled={locationLoading}
-                  variant="outline"
-                  size="lg"
-                  icon={<LocationIcon className="w-5 h-5" />}
-                >
-                  Refresh Location
-                </Button>
+                <p>Click "Check In" when you arrive at the project site</p>
               </div>
-
-              {/* How GPS Attendance Works - Steps */}
-              <div className="border-t border-gray-200 pt-6 text-left">
-                <h3 className="text-lg font-semibold text-gray-900 mb-4">How GPS Attendance Works</h3>
-                <div className="space-y-3 text-sm text-gray-600">
-                  <div className="flex items-start gap-3">
-                    <div className="w-6 h-6 bg-primary-100 rounded-full flex items-center justify-center flex-shrink-0">
-                      <span className="text-primary-600 font-bold text-xs">1</span>
-                    </div>
-                    <p>Click "Check In" when you arrive at the project site</p>
-                  </div>
-                  <div className="flex items-start gap-3">
-                    <div className="w-6 h-6 bg-primary-100 rounded-full flex items-center justify-center flex-shrink-0">
-                      <span className="text-primary-600 font-bold text-xs">2</span>
-                    </div>
-                    <p>Allow location access when prompted by your browser</p>
-                  </div>
-                  <div className="flex items-start gap-3">
-                    <div className="w-6 h-6 bg-primary-100 rounded-full flex items-center justify-center flex-shrink-0">
-                      <span className="text-primary-600 font-bold text-xs">3</span>
-                    </div>
-                    <p>System verifies you are within the project site boundary</p>
-                  </div>
-                  <div className="flex items-start gap-3">
-                    <div className="w-6 h-6 bg-primary-100 rounded-full flex items-center justify-center flex-shrink-0">
-                      <span className="text-primary-600 font-bold text-xs">4</span>
-                    </div>
-                    <p>Click "Check Out" when leaving the site to calculate work hours</p>
-                  </div>
-                  <div className="flex items-start gap-3">
-                    <div className="w-6 h-6 bg-primary-100 rounded-full flex items-center justify-center flex-shrink-0">
-                      <span className="text-primary-600 font-bold text-xs">5</span>
-                    </div>
-                    <p>Data is saved locally if offline and synced automatically when online</p>
-                  </div>
+              <div className="flex items-start gap-3">
+                <div className="w-6 h-6 bg-primary-100 rounded-full flex items-center justify-center flex-shrink-0">
+                  <span className="text-primary-600 font-bold text-xs">2</span>
                 </div>
+                <p>Allow location access when prompted by your browser</p>
+              </div>
+              <div className="flex items-start gap-3">
+                <div className="w-6 h-6 bg-primary-100 rounded-full flex items-center justify-center flex-shrink-0">
+                  <span className="text-primary-600 font-bold text-xs">3</span>
+                </div>
+                <p>Your location is recorded with GPS coordinates</p>
+              </div>
+              <div className="flex items-start gap-3">
+                <div className="w-6 h-6 bg-primary-100 rounded-full flex items-center justify-center flex-shrink-0">
+                  <span className="text-primary-600 font-bold text-xs">4</span>
+                </div>
+                <p>Click "Check Out" when leaving the site to calculate work hours</p>
+              </div>
+              <div className="flex items-start gap-3">
+                <div className="w-6 h-6 bg-primary-100 rounded-full flex items-center justify-center flex-shrink-0">
+                  <span className="text-primary-600 font-bold text-xs">5</span>
+                </div>
+                <p>Data is saved locally if offline and synced automatically when online</p>
               </div>
             </div>
           </CardContent>

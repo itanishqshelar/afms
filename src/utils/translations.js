@@ -18,11 +18,11 @@ export const translations = {
         loginError: 'An error occurred during login',
         copyright: '© 2026 Construction Field Management System',
         roles: {
-            siteWorker: 'Site Worker',
             siteEngineer: 'Site Engineer',
             projectManager: 'Project Manager',
             accounts: 'Accounts',
-            owner: 'Owner'
+            owner: 'Owner',
+            worker: 'Worker'
         }
     },
     hi: {
@@ -41,11 +41,11 @@ export const translations = {
         loginError: 'लॉगिन के दौरान एक त्रुटि हुई',
         copyright: '© 2026 कंस्ट्रक्शन फील्ड प्रबंधन प्रणाली',
         roles: {
-            siteWorker: 'साइट वर्कर',
             siteEngineer: 'साइट इंजीनियर',
             projectManager: 'प्रोजेक्ट मैनेजर',
             accounts: 'अकाउंट्स',
-            owner: 'मालिक'
+            owner: 'मालिक',
+            worker: 'मजदूर'
         }
     },
     mr: {
@@ -64,11 +64,11 @@ export const translations = {
         loginError: 'लॉगिन दरम्यान त्रुटी आली',
         copyright: '© 2026 कंस्ट्रक्शन फील्ड व्यवस्थापन प्रणाली',
         roles: {
-            siteWorker: 'साइट कामगार',
             siteEngineer: 'साइट इंजिनिअर',
             projectManager: 'प्रकल्प व्यवस्थापक',
             accounts: 'अकाउंट्स',
-            owner: 'मालक'
+            owner: 'मालक',
+            worker: 'कामगार'
         }
     }
 };

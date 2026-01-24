@@ -468,7 +468,7 @@ export const invoicesApi = {
 };
 
 // ============================================
-// WORKERS (for Site Worker authentication)
+// WORKERS (for Site Engineer authentication)
 // ============================================
 
 export const workersApi = {
@@ -518,7 +518,7 @@ export const workersApi = {
             .insert([{
                 ...worker,
                 username: worker.username.toLowerCase().trim(),
-                role: 'Site Worker',
+                role: 'Site Engineer',
                 is_active: true
             }])
             .select()

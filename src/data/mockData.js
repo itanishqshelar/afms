@@ -334,8 +334,8 @@ export const mockUsers = [
   {
     id: 'user-5',
     username: 'worker',
-    name: 'Site Worker',
-    role: 'Site Worker',
+    name: 'Site Engineer',
+    role: 'Site Engineer',
     email: 'worker@construction.com',
     phone: '+91-9876543214',
     projectId: 'proj-1'

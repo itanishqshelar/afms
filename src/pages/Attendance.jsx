@@ -113,14 +113,14 @@ const Attendance = () => {
         const getRandomProject = () => activeProjectIds[Math.floor(Math.random() * activeProjectIds.length)];
 
         workersData = [
-          { id: 'w1', name: 'Ramesh Kumar', username: 'ramesh', project_id: 'proj-1', role: 'Site Worker' },
-          { id: 'w2', name: 'Suresh Patil', username: 'suresh', project_id: 'proj-2', role: 'Site Worker' },
-          { id: 'w3', name: 'Mahesh Singh', username: 'mahesh', project_id: 'proj-3', role: 'Site Worker' },
-          { id: 'w4', name: 'Ganesh Sharma', username: 'ganesh', project_id: 'proj-1', role: 'Site Worker' },
-          { id: 'w5', name: 'Rajesh Yadav', username: 'rajesh', project_id: 'proj-2', role: 'Site Worker' },
-          { id: 'w6', name: 'Amit Patel', username: 'amit', project_id: 'proj-3', role: 'Site Worker' },
-          { id: 'w7', name: 'Vijay Mishra', username: 'vijay', project_id: 'proj-1', role: 'Site Worker' },
-          { id: 'w8', name: 'Sanjay Gupta', username: 'sanjay', project_id: 'proj-2', role: 'Site Worker' }
+          { id: 'w1', name: 'Ramesh Kumar', username: 'ramesh', project_id: 'proj-1', role: 'Site Engineer' },
+          { id: 'w2', name: 'Suresh Patil', username: 'suresh', project_id: 'proj-2', role: 'Site Engineer' },
+          { id: 'w3', name: 'Mahesh Singh', username: 'mahesh', project_id: 'proj-3', role: 'Site Engineer' },
+          { id: 'w4', name: 'Ganesh Sharma', username: 'ganesh', project_id: 'proj-1', role: 'Site Engineer' },
+          { id: 'w5', name: 'Rajesh Yadav', username: 'rajesh', project_id: 'proj-2', role: 'Site Engineer' },
+          { id: 'w6', name: 'Amit Patel', username: 'amit', project_id: 'proj-3', role: 'Site Engineer' },
+          { id: 'w7', name: 'Vijay Mishra', username: 'vijay', project_id: 'proj-1', role: 'Site Engineer' },
+          { id: 'w8', name: 'Sanjay Gupta', username: 'sanjay', project_id: 'proj-2', role: 'Site Engineer' }
         ];
       }
 
@@ -520,7 +520,7 @@ const Attendance = () => {
   // Handle adding new worker
   const handleAddWorker = async () => {
     if (!newWorkerName.trim()) {
-      setError('Please enter the worker name');
+      setError('Please enter the site engineer name');
       return;
     }
 
@@ -539,7 +539,7 @@ const Attendance = () => {
           id: `w${Date.now()}`,
           name: newWorkerName.trim(),
           username: username,
-          role: 'Site Worker',
+          role: 'Site Engineer',
           project_id: null,
           is_active: true
         };
@@ -599,15 +599,15 @@ const Attendance = () => {
       <div className="space-y-6">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-2xl md:text-3xl font-bold text-gray-900">Worker Management</h1>
-            <p className="text-gray-600 mt-1">Monitor site workers, attendance and their daily reports</p>
+            <h1 className="text-2xl md:text-3xl font-bold text-gray-900">Site Engineer Management</h1>
+            <p className="text-gray-600 mt-1">Monitor site engineers, attendance and their daily reports</p>
           </div>
           <div className="flex items-center gap-3">
             <Button
               onClick={() => setIsAddWorkerModalOpen(true)}
               icon={<UserIcon className="w-4 h-4" />}
             >
-              Add Worker
+              Add Site Engineer
             </Button>
             {usingMockData && (
               <Badge variant="warning">Demo Data</Badge>
@@ -633,7 +633,7 @@ const Attendance = () => {
           <Card>
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-gray-600">Total Workers</p>
+                <p className="text-sm text-gray-600">Total Site Engineers</p>
                 <p className="text-3xl font-bold text-gray-900">{workers.length}</p>
               </div>
               <div className="bg-blue-100 p-3 rounded-lg">
@@ -667,13 +667,13 @@ const Attendance = () => {
 
         {/* Workers List */}
         <Card>
-          <CardTitle>All Site Workers</CardTitle>
+          <CardTitle>All Site Engineers</CardTitle>
           <CardContent>
             <div className="overflow-x-auto mt-4">
               <table className="w-full">
                 <thead>
                   <tr className="border-b border-gray-200">
-                    <th className="text-left py-3 px-4 text-sm font-medium text-gray-700">Worker Name</th>
+                    <th className="text-left py-3 px-4 text-sm font-medium text-gray-700">Name</th>
                     <th className="text-left py-3 px-4 text-sm font-medium text-gray-700">Assigned Project</th>
                     <th className="text-left py-3 px-4 text-sm font-medium text-gray-700">Daily Task</th>
                     <th className="text-left py-3 px-4 text-sm font-medium text-gray-700">Status</th>
@@ -800,7 +800,7 @@ const Attendance = () => {
             {workerDprs.length === 0 ? (
               <div className="text-center py-8">
                 <ClipboardIcon className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-                <p className="text-gray-500">No DPRs submitted by this worker yet</p>
+                <p className="text-gray-500">No DPRs submitted by this site engineer yet</p>
               </div>
             ) : (
               workerDprs.map((dpr) => (
@@ -823,7 +823,7 @@ const Attendance = () => {
                     <span>Weather: {dpr.weather}</span>
                     {dpr.quantity && <span>Qty: {dpr.quantity}</span>}
                     {(dpr.labor_count || dpr.laborCount) > 0 && (
-                      <span>Workers: {dpr.labor_count || dpr.laborCount}</span>
+                      <span>Site Engineers: {dpr.labor_count || dpr.laborCount}</span>
                     )}
                   </div>
 
@@ -923,7 +923,7 @@ const Attendance = () => {
               <textarea
                 value={currentTask}
                 onChange={(e) => setCurrentTask(e.target.value)}
-                placeholder="Enter the daily task for this worker..."
+                placeholder="Enter the daily task for this site engineer..."
                 rows={4}
                 className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary-500 focus:border-primary-500 resize-none"
               />
@@ -962,14 +962,14 @@ const Attendance = () => {
             setNewWorkerPassword('');
             setError('');
           }}
-          title="Add New Worker"
+          title="Add New Site Engineer"
           size="md"
         >
           <div className="space-y-4">
             {/* Worker Name */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                Worker Name <span className="text-red-500">*</span>
+                Name <span className="text-red-500">*</span>
               </label>
               <input
                 type="text"
@@ -1033,7 +1033,7 @@ const Attendance = () => {
                 disabled={addingWorker || !newWorkerName.trim()}
                 variant="primary"
               >
-                {addingWorker ? 'Adding...' : 'Add Worker'}
+                {addingWorker ? 'Adding...' : 'Add Site Engineer'}
               </Button>
             </div>
           </div>
@@ -1112,10 +1112,10 @@ const Attendance = () => {
             {/* Geofence Status Indicator */}
             {geofenceStatus && (
               <div className={`px-4 py-3 rounded-lg mb-4 text-sm ${geofenceStatus === 'checking'
-                  ? 'bg-yellow-50 border border-yellow-200'
-                  : geofenceStatus === 'inside'
-                    ? 'bg-green-50 border border-green-200'
-                    : 'bg-red-50 border border-red-200'
+                ? 'bg-yellow-50 border border-yellow-200'
+                : geofenceStatus === 'inside'
+                  ? 'bg-green-50 border border-green-200'
+                  : 'bg-red-50 border border-red-200'
                 }`}>
                 <div className="flex items-center gap-3">
                   {geofenceStatus === 'checking' ? (

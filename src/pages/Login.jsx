@@ -21,8 +21,8 @@ const Login = () => {
 
   // Dynamic roles based on current language
   const roles = [
-    { value: 'Site Worker', label: t('roles.siteWorker') },
     { value: 'Site Engineer', label: t('roles.siteEngineer') },
+    { value: 'Worker', label: t('roles.worker') },
     { value: 'Project Manager', label: t('roles.projectManager') },
     { value: 'Accounts', label: t('roles.accounts') },
     { value: 'Owner', label: t('roles.owner') }
@@ -67,8 +67,8 @@ const Login = () => {
                 key={lang.code}
                 onClick={() => setLanguage(lang.code)}
                 className={`px-4 py-2 rounded-full text-sm font-medium transition-all duration-200 ${language === lang.code
-                    ? 'bg-white text-primary-600 shadow-md'
-                    : 'text-white hover:bg-white/10'
+                  ? 'bg-white text-primary-600 shadow-md'
+                  : 'text-white hover:bg-white/10'
                   }`}
                 title={lang.fullName}
               >

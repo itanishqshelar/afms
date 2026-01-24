@@ -32,8 +32,8 @@ export const AuthProvider = ({ children }) => {
 
   const login = async (username, password, role) => {
     try {
-      // For Site Workers, validate against the workers table
-      if (role === 'Site Worker') {
+      // For Site Engineers and Workers, validate against the workers table
+      if (role === 'Site Engineer' || role === 'Worker') {
         try {
           const worker = await api.workers.login(username, password);
 
@@ -41,11 +41,12 @@ export const AuthProvider = ({ children }) => {
             const userData = {
               id: worker.id,
               username: worker.username,
-              role: 'Site Worker',
+              role: role, // Use the selected role (Site Engineer or Worker)
               name: worker.name,
               email: worker.email || `${worker.username}@construction.com`,
               phone: worker.phone,
               projectId: worker.project_id,
+              workerId: worker.id, // Store worker ID for attendance tracking
               avatar: null
             };
 
@@ -61,7 +62,7 @@ export const AuthProvider = ({ children }) => {
 
             return { success: true, user: userData };
           } else {
-            return { success: false, message: 'Invalid worker credentials. Please check your username and password.' };
+            return { success: false, message: 'Invalid credentials. Please check your username and password.' };
           }
         } catch (dbError) {
           console.warn('Database login failed, falling back to demo mode:', dbError);
@@ -83,11 +84,10 @@ export const AuthProvider = ({ children }) => {
           id: `user-${Date.now()}`,
           username,
           role,
-          name: role === 'Site Worker' ? username :
-            role === 'Site Engineer' ? 'Site Engineer' :
-              role === 'Project Manager' ? 'Project Manager' :
-                role === 'Accounts' ? 'Accounts Manager' :
-                  role === 'Owner' ? 'Owner' : 'User',
+          name: role === 'Site Engineer' ? 'Site Engineer' :
+            role === 'Project Manager' ? 'Project Manager' :
+              role === 'Accounts' ? 'Accounts Manager' :
+                role === 'Owner' ? 'Owner' : 'User',
           email: `${username}@construction.com`,
           avatar: null
         };

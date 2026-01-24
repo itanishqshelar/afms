@@ -19,6 +19,7 @@ import Reports from './pages/Reports';
 import MLTesting from './pages/MLTesting';
 import MLAnalytics from './pages/MLAnalytics';
 import Inventory from './pages/Inventory';
+import Workers from './pages/Workers';
 
 function App() {
   return (
@@ -45,7 +46,7 @@ function App() {
               <Route
                 path="/attendance"
                 element={
-                  <ProtectedRoute allowedRoles={['Site Worker', 'Site Engineer', 'Project Manager']}>
+                  <ProtectedRoute allowedRoles={['Project Manager']}>
                     <Layout>
                       <Attendance />
                     </Layout>
@@ -54,9 +55,20 @@ function App() {
               />
 
               <Route
+                path="/workers"
+                element={
+                  <ProtectedRoute allowedRoles={['Site Engineer', 'Project Manager']}>
+                    <Layout>
+                      <Workers />
+                    </Layout>
+                  </ProtectedRoute>
+                }
+              />
+
+              <Route
                 path="/site-map"
                 element={
-                  <ProtectedRoute allowedRoles={['Site Engineer', 'Project Manager', 'Owner']}>
+                  <ProtectedRoute allowedRoles={['Project Manager', 'Owner']}>
                     <Layout>
                       <SiteMap />
                     </Layout>
@@ -67,7 +79,7 @@ function App() {
               <Route
                 path="/dpr"
                 element={
-                  <ProtectedRoute allowedRoles={['Site Engineer', 'Site Worker']}>
+                  <ProtectedRoute allowedRoles={['Site Engineer']}>
                     <Layout>
                       <DPR />
                     </Layout>

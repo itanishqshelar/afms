@@ -13,7 +13,8 @@ import {
   MenuIcon,
   UserIcon,
   BrainIcon,
-  MapIcon
+  MapIcon,
+  UsersIcon
 } from '../ui/Icons';
 import OfflineBanner from '../ui/OfflineBanner';
 import PWAInstallPrompt from './PWAInstallPrompt';
@@ -27,11 +28,19 @@ export const Layout = ({ children }) => {
 
   // Role-based navigation items
   const getNavigationItems = () => {
+    // Workers only see Dashboard (for attendance)
+    if (user?.role === 'Worker') {
+      return [
+        { path: '/dashboard', label: 'Dashboard', icon: HomeIcon, roles: ['Worker'] }
+      ];
+    }
+
     const baseItems = [
       { path: '/dashboard', label: 'Dashboard', icon: HomeIcon, roles: ['all'] },
-      { path: '/attendance', label: 'Attendance', icon: ClockIcon, roles: ['Site Engineer', 'Project Manager'] },
-      { path: '/site-map', label: 'Site Map', icon: MapIcon, roles: ['Site Engineer', 'Project Manager', 'Owner'] },
-      { path: '/dpr', label: 'Daily Report', icon: ClipboardIcon, roles: ['Site Engineer', 'Site Worker'] },
+      { path: '/attendance', label: 'Attendance', icon: ClockIcon, roles: ['Project Manager'] },
+      { path: '/workers', label: 'Workers', icon: UsersIcon, roles: ['Site Engineer', 'Project Manager'] },
+      { path: '/site-map', label: 'Site Map', icon: MapIcon, roles: ['Project Manager', 'Owner'] },
+      { path: '/dpr', label: 'Daily Report', icon: ClipboardIcon, roles: ['Site Engineer'] },
       { path: '/materials', label: 'Materials', icon: BoxIcon, roles: ['Site Engineer', 'Project Manager', 'Accounts'] },
       { path: '/projects', label: 'Projects', icon: FolderIcon, roles: ['Site Engineer', 'Project Manager', 'Owner'] },
       { path: '/invoices', label: 'Invoices', icon: DocumentIcon, roles: ['Accounts', 'Project Manager', 'Owner'] },

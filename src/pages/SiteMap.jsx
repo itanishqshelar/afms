@@ -528,7 +528,7 @@ const SiteMap = () => {
               onChange={(e) => setShowWorkers(e.target.checked)}
             />
             <span className="toggle-slider toggle-workers"></span>
-            <span className="toggle-label">Show Workers</span>
+            <span className="toggle-label">Show Site Engineers</span>
           </label>
           <div className="map-legend">
             <div className="legend-item">
@@ -545,7 +545,7 @@ const SiteMap = () => {
             </div>
             <div className="legend-item">
               <span className="legend-dot worker"></span>
-              <span>Workers</span>
+              <span>Site Engineers</span>
             </div>
           </div>
         </div>
@@ -572,7 +572,7 @@ const SiteMap = () => {
 
         {/* Project & Worker Count Badge */}
         <div className="project-count-badge">
-          <span>{projects.length}</span> Projects {showWorkers && workers.length > 0 && <> • <span>{workers.length}</span> Workers</>}
+          <span>{projects.length}</span> Projects {showWorkers && workers.length > 0 && <> • <span>{workers.length}</span> Site Engineers</>}
         </div>
 
         {/* Geofence Edit Panel */}
