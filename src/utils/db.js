@@ -1,7 +1,7 @@
 // Database utility using IndexedDB for offline storage
 import { openDB } from 'idb';
 
-const DB_NAME = 'construction-field-db';
+const DB_NAME = 'construction-site-db';
 const DB_VERSION = 1;
 
 // Initialize IndexedDB

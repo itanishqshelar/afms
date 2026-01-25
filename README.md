@@ -1,6 +1,6 @@
-# AFMS - Construction Field Management System
+# CSMS - Construction Site Management System
 
-AFMS is a Progressive Web Application that digitizes construction site operations using AI-powered machine learning models. It replaces traditional methods like WhatsApp and paper registers with a mobile-first platform featuring attendance tracking, daily progress reports, material management, and intelligent risk prediction.
+CSMS digitizes construction site operations using AI-powered machine learning models. It replaces traditional methods like WhatsApp and paper registers with a mobile-first platform featuring attendance tracking, daily progress reports, material management, and intelligent risk prediction.
 
 ## Key Features
 

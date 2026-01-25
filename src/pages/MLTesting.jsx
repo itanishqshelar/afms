@@ -19,7 +19,7 @@ const MLTesting = () => {
             ML Model Testing Dashboard
           </h1>
           <p className="text-gray-600">
-            Test and validate machine learning predictions for construction field management
+            Test and validate machine learning predictions for construction site management
           </p>
         </div>
 

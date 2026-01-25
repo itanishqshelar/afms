@@ -1,11 +1,11 @@
 // Local Storage utility functions for simple data persistence
 
 const STORAGE_KEYS = {
-  USER: 'cfms_user',
-  AUTH_TOKEN: 'cfms_auth_token',
-  THEME: 'cfms_theme',
-  SETTINGS: 'cfms_settings',
-  OFFLINE_DATA: 'cfms_offline_data'
+  USER: 'csms_user',
+  AUTH_TOKEN: 'csms_auth_token',
+  THEME: 'csms_theme',
+  SETTINGS: 'csms_settings',
+  OFFLINE_DATA: 'csms_offline_data'
 };
 
 export const storage = {

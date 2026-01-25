@@ -66,7 +66,7 @@ const Invoices = () => {
 
       doc.setFontSize(10);
       doc.setTextColor(100);
-      doc.text('Construction Field Management', 14, 30);
+      doc.text('Construction Site Management', 14, 30);
       doc.text('123 Construction Ave, City, State 12345', 14, 35);
       doc.text('Email: billing@company.com', 14, 40);
 

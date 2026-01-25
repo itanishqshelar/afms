@@ -75,7 +75,7 @@ export const Layout = ({ children }) => {
             <button onClick={toggleSidebar} className="p-2 hover:bg-gray-100 rounded-lg">
               <MenuIcon className="w-6 h-6 text-gray-600" />
             </button>
-            <h1 className="text-lg font-bold text-primary-600">CFMS</h1>
+            <h1 className="text-lg font-bold text-primary-600">CSMS</h1>
           </div>
           <div className="flex items-center gap-2">
             <UserIcon className="w-5 h-5 text-gray-600" />
@@ -92,8 +92,8 @@ export const Layout = ({ children }) => {
       `}>
         {/* Sidebar Header */}
         <div className="p-4 border-b border-gray-200">
-          <h1 className="text-xl font-bold text-primary-600">Construction FMS</h1>
-          <p className="text-xs text-gray-500 mt-1">Field Management System</p>
+          <h1 className="text-xl font-bold text-primary-600">Construction SMS</h1>
+          <p className="text-xs text-gray-500 mt-1">Site Management System</p>
           {/* Google Translate Widget */}
           <div className="mt-3 translate-widget">
             <GoogleTranslate />

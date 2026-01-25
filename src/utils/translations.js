@@ -3,8 +3,8 @@
 
 export const translations = {
     en: {
-        appTitle: 'Construction FMS',
-        appSubtitle: 'Field Management System',
+        appTitle: 'Construction SMS',
+        appSubtitle: 'Site Management System',
         login: 'Login',
         username: 'Username',
         usernamePlaceholder: 'Enter your username',
@@ -16,7 +16,7 @@ export const translations = {
         loggingIn: 'Logging in...',
         loginFailed: 'Login failed',
         loginError: 'An error occurred during login',
-        copyright: '© 2026 Construction Field Management System',
+        copyright: '© 2026 Construction Site Management System',
         roles: {
             siteEngineer: 'Site Engineer',
             projectManager: 'Project Manager',
@@ -26,8 +26,8 @@ export const translations = {
         }
     },
     hi: {
-        appTitle: 'कंस्ट्रक्शन FMS',
-        appSubtitle: 'फील्ड प्रबंधन प्रणाली',
+        appTitle: 'कंस्ट्रक्शन SMS',
+        appSubtitle: 'साइट प्रबंधन प्रणाली',
         login: 'लॉगिन',
         username: 'उपयोगकर्ता नाम',
         usernamePlaceholder: 'अपना उपयोगकर्ता नाम दर्ज करें',
@@ -39,7 +39,7 @@ export const translations = {
         loggingIn: 'लॉगिन हो रहा है...',
         loginFailed: 'लॉगिन विफल',
         loginError: 'लॉगिन के दौरान एक त्रुटि हुई',
-        copyright: '© 2026 कंस्ट्रक्शन फील्ड प्रबंधन प्रणाली',
+        copyright: '© 2026 कंस्ट्रक्शन साइट प्रबंधन प्रणाली',
         roles: {
             siteEngineer: 'साइट इंजीनियर',
             projectManager: 'प्रोजेक्ट मैनेजर',
@@ -49,8 +49,8 @@ export const translations = {
         }
     },
     mr: {
-        appTitle: 'कंस्ट्रक्शन FMS',
-        appSubtitle: 'फील्ड व्यवस्थापन प्रणाली',
+        appTitle: 'कंस्ट्रक्शन SMS',
+        appSubtitle: 'साइट व्यवस्थापन प्रणाली',
         login: 'लॉगिन',
         username: 'वापरकर्ता नाव',
         usernamePlaceholder: 'तुमचे वापरकर्ता नाव प्रविष्ट करा',
@@ -62,7 +62,7 @@ export const translations = {
         loggingIn: 'लॉगिन होत आहे...',
         loginFailed: 'लॉगिन अयशस्वी',
         loginError: 'लॉगिन दरम्यान त्रुटी आली',
-        copyright: '© 2026 कंस्ट्रक्शन फील्ड व्यवस्थापन प्रणाली',
+        copyright: '© 2026 कंस्ट्रक्शन साइट व्यवस्थापन प्रणाली',
         roles: {
             siteEngineer: 'साइट इंजिनिअर',
             projectManager: 'प्रकल्प व्यवस्थापक',
@@ -83,7 +83,7 @@ export const languages = [
 // Get stored language or default to English
 export const getStoredLanguage = () => {
     if (typeof window !== 'undefined') {
-        return localStorage.getItem('afms_language') || 'en';
+        return localStorage.getItem('csms_language') || 'en';
     }
     return 'en';
 };
@@ -91,7 +91,7 @@ export const getStoredLanguage = () => {
 // Store language preference
 export const setStoredLanguage = (langCode) => {
     if (typeof window !== 'undefined') {
-        localStorage.setItem('afms_language', langCode);
+        localStorage.setItem('csms_language', langCode);
     }
 };
 

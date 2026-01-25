@@ -27,7 +27,7 @@ const PWAInstallPrompt = () => {
                         </div>
                         <div>
                             <h3 className="text-white font-semibold text-lg">Install App</h3>
-                            <p className="text-gray-400 text-sm">Add CFMS to your home screen for quick access and offline mode.</p>
+                            <p className="text-gray-400 text-sm">Add CSMS to your home screen for quick access and offline mode.</p>
                         </div>
                     </div>
                     <button
