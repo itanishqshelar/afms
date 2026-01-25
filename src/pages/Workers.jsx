@@ -73,13 +73,22 @@ const Workers = () => {
 
             if (workersError) throw workersError;
 
-            // Fetch attendance records
+            // Fetch today's attendance records - filter by today's date
+            const today = new Date();
+            const todayStr = today.toLocaleDateString('en-CA'); // Format: YYYY-MM-DD
+
             const { data: attendanceData, error: attendanceError } = await supabase
                 .from('attendance')
                 .select('*')
+                .gte('check_in', todayStr)
                 .order('check_in', { ascending: false });
 
             if (attendanceError) throw attendanceError;
+
+            // Debug log
+            console.log('Today (local):', todayStr);
+            console.log('Workers loaded:', workersData?.length);
+            console.log('Attendance records today:', attendanceData?.length, attendanceData);
 
             // Fetch projects - for Site Engineers, only their project
             let projectsQuery = supabase
@@ -167,13 +176,12 @@ const Workers = () => {
 
     // Get today's attendance for a worker
     const getWorkerAttendance = (worker) => {
-        const today = new Date().toISOString().split('T')[0];
+        // Since we now only fetch today's attendance, just match by name or worker_id
         return attendance.find(a => {
-            // Match by worker_id or by user_name
-            const isMatch = a.worker_id === worker.id || a.user_name === worker.name;
-            // Check if it's today's record
-            const recordDate = a.check_in?.split('T')[0] || a.created_at?.split('T')[0];
-            return isMatch && recordDate === today;
+            // Match by worker_id (UUID) or by user_name (string match)
+            return a.worker_id === worker.id ||
+                a.user_name === worker.name ||
+                a.user_id === worker.id;
         });
     };
 
@@ -268,7 +276,7 @@ const Workers = () => {
         try {
             // Get workers with registered faces
             const workersWithFaces = workers.filter(w => w.face_image_url);
-            
+
             if (workersWithFaces.length === 0) {
                 setScanResult({
                     success: false,
@@ -280,7 +288,7 @@ const Workers = () => {
             // For hackathon demo: Find the first worker with a registered face who hasn't checked in today
             // In production, this would use face-api.js to compare face descriptors
             const today = new Date().toISOString().split('T')[0];
-            
+
             // Find a worker with registered face who is not yet checked in
             let matchedWorker = workersWithFaces.find(w => {
                 const workerAttendance = getWorkerAttendance(w);
@@ -662,11 +670,10 @@ const Workers = () => {
                 <div className="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-[60] p-4">
                     <div className="bg-white rounded-2xl max-w-md w-full overflow-hidden shadow-2xl">
                         {/* Header */}
-                        <div className={`px-6 py-4 ${
-                            scanResult.success 
-                                ? 'bg-gradient-to-r from-green-600 to-green-700' 
-                                : 'bg-gradient-to-r from-red-600 to-red-700'
-                        } text-white`}>
+                        <div className={`px-6 py-4 ${scanResult.success
+                            ? 'bg-gradient-to-r from-green-600 to-green-700'
+                            : 'bg-gradient-to-r from-red-600 to-red-700'
+                            } text-white`}>
                             <div className="flex items-center justify-between">
                                 <div className="flex items-center gap-3">
                                     <div className="p-2 bg-white/20 rounded-lg">
@@ -682,7 +689,7 @@ const Workers = () => {
                                         </h2>
                                     </div>
                                 </div>
-                                <button 
+                                <button
                                     onClick={() => setScanResult(null)}
                                     className="p-2 hover:bg-white/20 rounded-lg transition-colors"
                                 >
@@ -693,16 +700,15 @@ const Workers = () => {
 
                         {/* Result Content */}
                         <div className="p-6">
-                            <div className={`text-center p-6 rounded-xl ${
-                                scanResult.success 
-                                    ? 'bg-green-50 border-2 border-green-200' 
-                                    : 'bg-red-50 border-2 border-red-200'
-                            }`}>
+                            <div className={`text-center p-6 rounded-xl ${scanResult.success
+                                ? 'bg-green-50 border-2 border-green-200'
+                                : 'bg-red-50 border-2 border-red-200'
+                                }`}>
                                 {scanResult.worker && (
                                     <div className="mb-4">
                                         {scanResult.worker.face_image_url ? (
-                                            <img 
-                                                src={scanResult.worker.face_image_url} 
+                                            <img
+                                                src={scanResult.worker.face_image_url}
                                                 alt={scanResult.worker.name}
                                                 className="w-20 h-20 mx-auto rounded-full object-cover border-4 border-white shadow-lg mb-2"
                                             />
@@ -715,10 +721,9 @@ const Workers = () => {
                                         <p className="text-gray-500 text-sm">@{scanResult.worker.username}</p>
                                     </div>
                                 )}
-                                
-                                <p className={`font-medium text-lg ${
-                                    scanResult.success ? 'text-green-700' : 'text-red-700'
-                                }`}>
+
+                                <p className={`font-medium text-lg ${scanResult.success ? 'text-green-700' : 'text-red-700'
+                                    }`}>
                                     {scanResult.message}
                                 </p>
 

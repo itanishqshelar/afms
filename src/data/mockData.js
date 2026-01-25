@@ -6,6 +6,11 @@ export const mockProjects = [
     name: 'Residential Complex - Tower A',
     code: 'RC-A-2024',
     location: 'Mumbai, Maharashtra',
+    location_lat: 19.0760,
+    location_lng: 72.8777,
+    latitude: 19.0760,
+    longitude: 72.8777,
+    geofence_radius: 100, // 100 meters
     status: 'active',
     progress: 65,
     startDate: '2024-01-15',
@@ -21,6 +26,11 @@ export const mockProjects = [
     name: 'Commercial Mall Construction',
     code: 'CM-2024',
     location: 'Pune, Maharashtra',
+    location_lat: 18.5204,
+    location_lng: 73.8567,
+    latitude: 18.5204,
+    longitude: 73.8567,
+    geofence_radius: 150, // 150 meters
     status: 'active',
     progress: 45,
     startDate: '2024-03-01',
@@ -36,6 +46,11 @@ export const mockProjects = [
     name: 'Highway Bridge Project',
     code: 'HB-2024',
     location: 'Nashik, Maharashtra',
+    location_lat: 19.9975,
+    location_lng: 73.7898,
+    latitude: 19.9975,
+    longitude: 73.7898,
+    geofence_radius: 200, // 200 meters
     status: 'active',
     progress: 30,
     startDate: '2024-04-10',
@@ -51,6 +66,11 @@ export const mockProjects = [
     name: 'School Building Renovation',
     code: 'SB-2024',
     location: 'Nagpur, Maharashtra',
+    location_lat: 21.1458,
+    location_lng: 79.0882,
+    latitude: 21.1458,
+    longitude: 79.0882,
+    geofence_radius: 100, // 100 meters
     status: 'completed',
     progress: 100,
     startDate: '2023-09-01',
@@ -339,6 +359,63 @@ export const mockUsers = [
     email: 'worker@construction.com',
     phone: '+91-9876543214',
     projectId: 'proj-1'
+  },
+  {
+    id: 'user-6',
+    username: 'ganesh',
+    name: 'Ganesh Sharma',
+    role: 'Site Engineer',
+    email: 'ganesh@construction.com',
+    phone: '+91-9876543215',
+    projectId: 'proj-1'
+  }
+];
+
+// Mock Workers data (separate from site engineers)
+export const mockWorkers = [
+  {
+    id: 'worker-1',
+    username: 'ramesh',
+    name: 'Ramesh Kumar',
+    role: 'Worker',
+    email: 'ramesh@construction.com',
+    phone: '+91-9876543220',
+    project_id: 'proj-1',
+    is_active: true,
+    daily_task: 'RCC column work for 4th floor'
+  },
+  {
+    id: 'worker-2',
+    username: 'suresh',
+    name: 'Suresh Patil',
+    role: 'Worker',
+    email: 'suresh@construction.com',
+    phone: '+91-9876543221',
+    project_id: 'proj-1',
+    is_active: true,
+    daily_task: 'Steel bar binding and fixing'
+  },
+  {
+    id: 'worker-3',
+    username: 'vijay',
+    name: 'Vijay Singh',
+    role: 'Worker',
+    email: 'vijay@construction.com',
+    phone: '+91-9876543222',
+    project_id: 'proj-2',
+    is_active: true,
+    daily_task: 'Basement waterproofing'
+  },
+  {
+    id: 'worker-4',
+    username: 'ganesh_worker',
+    name: 'Ganesh Sharma',
+    role: 'Site Engineer',
+    email: 'ganesh@construction.com',
+    phone: '+91-9876543215',
+    project_id: 'proj-1',
+    is_active: true,
+    daily_task: 'Supervise foundation excavation work'
   }
 ];
 

@@ -20,6 +20,7 @@ import MLTesting from './pages/MLTesting';
 import MLAnalytics from './pages/MLAnalytics';
 import Inventory from './pages/Inventory';
 import Workers from './pages/Workers';
+import FlatInventory from './pages/FlatInventory';
 
 function App() {
   return (
@@ -115,6 +116,17 @@ function App() {
                   <ProtectedRoute allowedRoles={['Site Engineer', 'Project Manager', 'Owner']}>
                     <Layout>
                       <Projects />
+                    </Layout>
+                  </ProtectedRoute>
+                }
+              />
+
+              <Route
+                path="/flat-inventory"
+                element={
+                  <ProtectedRoute allowedRoles={['Project Manager', 'Owner']}>
+                    <Layout>
+                      <FlatInventory />
                     </Layout>
                   </ProtectedRoute>
                 }

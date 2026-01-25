@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import LocationAutocomplete from './LocationAutocomplete';
+import { contractorsApi } from '../services/api';
 
 const ProjectFormModal = ({ isOpen, onClose, onSubmit, project }) => {
     const [formData, setFormData] = useState({
@@ -12,6 +13,7 @@ const ProjectFormModal = ({ isOpen, onClose, onSubmit, project }) => {
         client: '',
         site_engineer: '',
         contractor: '',
+        contractor_id: '',
         start_date: '',
         estimated_end_date: '',
         budget: '',
@@ -19,6 +21,21 @@ const ProjectFormModal = ({ isOpen, onClose, onSubmit, project }) => {
     });
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState(null);
+    const [contractors, setContractors] = useState([]);
+
+    // Load contractors on component mount
+    useEffect(() => {
+        loadContractors();
+    }, []);
+
+    const loadContractors = async () => {
+        try {
+            const data = await contractorsApi.getActive();
+            setContractors(data);
+        } catch (error) {
+            console.error('Error loading contractors:', error);
+        }
+    };
 
     // Populate form when editing
     useEffect(() => {
@@ -33,6 +50,7 @@ const ProjectFormModal = ({ isOpen, onClose, onSubmit, project }) => {
                 client: project.client || '',
                 site_engineer: project.site_engineer || project.siteEngineer || '',
                 contractor: project.contractor || '',
+                contractor_id: project.contractor_id || '',
                 start_date: project.start_date || project.startDate || '',
                 estimated_end_date: project.estimated_end_date || project.estimatedEndDate || '',
                 budget: project.budget || '',
@@ -50,6 +68,7 @@ const ProjectFormModal = ({ isOpen, onClose, onSubmit, project }) => {
                 client: '',
                 site_engineer: '',
                 contractor: '',
+                contractor_id: '',
                 start_date: '',
                 estimated_end_date: '',
                 budget: '',
@@ -269,17 +288,30 @@ const ProjectFormModal = ({ isOpen, onClose, onSubmit, project }) => {
                                 Contractor
                             </label>
                             <div className="relative">
-                                <svg className="absolute left-3 top-3 w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <svg className="absolute left-3 top-3 w-5 h-5 text-gray-400 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
                                 </svg>
-                                <input
-                                    type="text"
-                                    name="contractor"
-                                    value={formData.contractor}
-                                    onChange={handleChange}
-                                    className="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all"
-                                    placeholder="Contractor company"
-                                />
+                                <select
+                                    name="contractor_id"
+                                    value={formData.contractor_id}
+                                    onChange={(e) => {
+                                        const contractorId = e.target.value;
+                                        const selectedContractor = contractors.find(c => c.id === contractorId);
+                                        setFormData(prev => ({
+                                            ...prev,
+                                            contractor_id: contractorId,
+                                            contractor: selectedContractor?.company_name || ''
+                                        }));
+                                    }}
+                                    className="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all appearance-none bg-white"
+                                >
+                                    <option value="">Select Contractor</option>
+                                    {contractors.map(contractor => (
+                                        <option key={contractor.id} value={contractor.id}>
+                                            {contractor.company_name} {contractor.rating_avg > 0 ? `(${contractor.rating_avg}/10)` : ''}
+                                        </option>
+                                    ))}
+                                </select>
                             </div>
                         </div>
                     </div>

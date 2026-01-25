@@ -66,22 +66,70 @@ const SiteMap = () => {
           .not('location_lng', 'is', null);
 
         if (fetchError) throw fetchError;
-        setProjects(data || []);
+        const projectsData = data || [];
+        setProjects(projectsData);
 
-        // Fetch ALL workers, then filter for those with locations
+        // Create a map of project locations for quick lookup
+        const projectLocationMap = {};
+        projectsData.forEach(p => {
+          if (p.location_lat && p.location_lng) {
+            projectLocationMap[p.id] = {
+              name: p.name,
+              lat: p.location_lat,
+              lng: p.location_lng
+            };
+          }
+        });
+        console.log('SiteMap: Project location map:', projectLocationMap);
+
+        // Fetch ALL active workers
         const { data: workersData, error: workersError } = await supabase
           .from('workers')
-          .select('*');
+          .select('*')
+          .eq('is_active', true);
 
-        console.log('SiteMap: All workers fetched:', workersData?.length);
+        console.log('SiteMap: All active workers fetched:', workersData?.length, workersData);
 
         if (workersError) {
           console.error('Error fetching workers:', workersError);
         } else {
-          // Filter workers that have current_location set
-          const workersWithLocation = (workersData || []).filter(w =>
-            w.current_location && w.current_location.lat && w.current_location.lon
-          );
+          // Process workers: use current_location if available, otherwise use project location
+          const workersWithLocation = (workersData || []).map((w, index) => {
+            // Check if worker has valid current_location
+            if (w.current_location && w.current_location.lat && w.current_location.lon) {
+              console.log(`SiteMap: Worker ${w.name} has current_location:`, w.current_location);
+              return {
+                ...w,
+                projects: { name: projectLocationMap[w.project_id]?.name || 'Unknown Project' }
+              };
+            }
+
+            // Fallback: If worker has an assigned project with location, use that
+            const projectLoc = projectLocationMap[w.project_id];
+            if (projectLoc) {
+              // Add small random offset so workers don't stack on top of each other
+              const offset = 0.0003 + (index * 0.00005);
+              const angle = (index * 72) * (Math.PI / 180);
+              const latOffset = Math.sin(angle) * offset;
+              const lngOffset = Math.cos(angle) * offset;
+
+              console.log(`SiteMap: Worker ${w.name} using project "${projectLoc.name}" location`);
+              return {
+                ...w,
+                current_location: {
+                  lat: projectLoc.lat + latOffset,
+                  lon: projectLoc.lng + lngOffset,
+                  accuracy: 50
+                },
+                projects: { name: projectLoc.name },
+                location_source: 'project_fallback'
+              };
+            }
+
+            console.log(`SiteMap: Worker ${w.name} has no project_id - skipping`);
+            return null;
+          }).filter(w => w !== null);
+
           console.log('SiteMap: Workers with valid locations:', workersWithLocation.length, workersWithLocation);
           setWorkers(workersWithLocation);
         }
@@ -335,15 +383,21 @@ const SiteMap = () => {
           // Format timestamp
           const lastUpdate = worker.location_updated_at
             ? new Date(worker.location_updated_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
-            : 'Unknown';
+            : 'Recently';
+
+          // Determine location status
+          const locationStatus = worker.location_source === 'project_fallback'
+            ? 'At Project Site'
+            : 'GPS Tracked';
 
           // Create popup for worker
           const popup = new mapboxgl.Popup({ offset: 25, closeButton: false }).setHTML(`
             <div class="popup-content worker-popup">
               <h3 class="popup-title">${worker.name}</h3>
-              <p class="popup-location">${worker.projects?.name || 'Assigned Project'}</p>
+              <p class="popup-role">${worker.role || 'Site Engineer'}</p>
+              <p class="popup-location">${worker.projects?.name || 'No project assigned'}</p>
               <p class="popup-time">Last seen: ${lastUpdate}</p>
-              <span class="popup-status badge-worker">On Site</span>
+              <span class="popup-status badge-worker">${locationStatus}</span>
             </div>
           `);
 
@@ -826,6 +880,13 @@ const SiteMap = () => {
           font-size: 0.75rem;
           color: #64748b;
           margin: 0.25rem 0;
+        }
+
+        .worker-popup .popup-role {
+          font-size: 0.75rem;
+          color: #8b5cf6;
+          font-weight: 600;
+          margin: 0.125rem 0;
         }
 
         .badge-worker {

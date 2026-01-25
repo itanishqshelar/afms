@@ -20,6 +20,8 @@ import { WorkerQRCode } from '../components/ui/WorkerQRCode';
 import { api } from '../services/api';
 import { geolocation } from '../utils/geolocation';
 import { formatTime, formatDate } from '../utils/helpers';
+import { OTPPermitModal } from '../components/OTPPermitModal';
+import PettyCashWallet from '../components/PettyCashWallet';
 // Fallback to mock data if Supabase is not configured
 import { mockProjects, mockTasks, mockMaterialRequests, mockAttendance, mockSiteLocations } from '../data/mockData';
 
@@ -50,6 +52,11 @@ const Dashboard = () => {
 
   // Workers assigned to Site Engineer's project (for Site Engineer view)
   const [projectWorkers, setProjectWorkers] = useState([]);
+
+  // OTP Permit-to-Work states
+  const [showPermitModal, setShowPermitModal] = useState(false);
+  const [permitLoading, setPermitLoading] = useState(false);
+  const [myPermits, setMyPermits] = useState([]);
 
   const isSiteEngineer = user?.role === 'Site Engineer';
   const isWorker = user?.role === 'Worker';
@@ -195,23 +202,61 @@ const Dashboard = () => {
 
     try {
       const position = await geolocation.getCurrentPosition();
+      setCurrentLocation(position);
 
-      // Check if within project geofence (if project has coordinates)
-      if (assignedProject?.latitude && assignedProject?.longitude) {
-        const geofenceRadius = assignedProject.geofence_radius || 100; // Default 100m
-        const isWithin = geolocation.isWithinGeofence(
-          position.latitude,
-          position.longitude,
-          assignedProject.latitude,
-          assignedProject.longitude,
-          geofenceRadius
+      console.log('Check-in attempt:', {
+        user: user?.name,
+        userPosition: { lat: position.latitude, lon: position.longitude },
+        assignedProject: assignedProject?.name,
+        projectId: workerInfo?.project_id,
+        projectLocation: assignedProject ? { lat: assignedProject.latitude || assignedProject.location_lat, lon: assignedProject.longitude || assignedProject.location_lng } : null,
+        geofenceRadius: assignedProject?.geofence_radius
+      });
+
+      // STRICT GEO-FENCING: Require assigned project with valid coordinates
+      if (!workerInfo?.project_id || !assignedProject) {
+        setAttendanceError('You must be assigned to a project before you can check in. Please contact your Project Manager.');
+        setLocationLoading(false);
+        return;
+      }
+
+      // Get project coordinates (support both naming conventions)
+      const projectLat = assignedProject.latitude || assignedProject.location_lat;
+      const projectLon = assignedProject.longitude || assignedProject.location_lng;
+
+      if (!projectLat || !projectLon) {
+        setAttendanceError('Your assigned project does not have a GPS location set. Please contact your Project Manager to set the project location on the Site Map.');
+        setLocationLoading(false);
+        return;
+      }
+
+      // Check if within project geofence
+      const geofenceRadius = assignedProject.geofence_radius || 100; // Default 100m
+      const distance = geolocation.calculateDistance(
+        position.latitude,
+        position.longitude,
+        projectLat,
+        projectLon
+      );
+
+      console.log('Geo-fence check:', {
+        userLat: position.latitude,
+        userLon: position.longitude,
+        projectLat,
+        projectLon,
+        distance: Math.round(distance),
+        geofenceRadius,
+        isWithin: distance <= geofenceRadius
+      });
+
+      if (distance > geofenceRadius) {
+        setAttendanceError(
+          `You are ${Math.round(distance)}m away from ${assignedProject.name}. ` +
+          `You must be within ${geofenceRadius}m of the project site to check in. ` +
+          `Please move closer to the site location.`
         );
-
-        if (!isWithin) {
-          setAttendanceError(`You must be within ${geofenceRadius}m of the project site to check in. Current distance: ${Math.round(geolocation.calculateDistance(position.latitude, position.longitude, assignedProject.latitude, assignedProject.longitude))}m`);
-          setLocationLoading(false);
-          return;
-        }
+        setLocationLoading(false);
+        return;
       }
 
       const attendanceData = {
@@ -294,6 +339,21 @@ const Dashboard = () => {
       console.error(err);
     } finally {
       setLocationLoading(false);
+    }
+  };
+
+  // Handle OTP Permit Request
+  const handlePermitRequest = async (permitData) => {
+    setPermitLoading(true);
+    try {
+      const result = await api.permitRequests.create(permitData);
+      setMyPermits(prev => [result, ...prev]);
+      return result;
+    } catch (err) {
+      console.error('Failed to create permit request:', err);
+      throw err;
+    } finally {
+      setPermitLoading(false);
     }
   };
 
@@ -437,14 +497,7 @@ const Dashboard = () => {
         </div>
 
         {/* Quick Actions */}
-        <div className="grid grid-cols-2 gap-3">
-          <button
-            onClick={() => navigate('/dpr')}
-            className="flex items-center justify-center gap-2 p-4 bg-green-50 hover:bg-green-100 rounded-xl transition-colors border border-green-200"
-          >
-            <CheckIcon className="w-5 h-5 text-green-600" />
-            <span className="text-sm font-semibold text-gray-700">Submit DPR</span>
-          </button>
+        <div className="grid gap-3 grid-cols-2">
           <button
             onClick={() => navigate('/projects')}
             className="flex items-center justify-center gap-2 p-4 bg-blue-50 hover:bg-blue-100 rounded-xl transition-colors border border-blue-200"
@@ -452,7 +505,25 @@ const Dashboard = () => {
             <FolderIcon className="w-5 h-5 text-blue-600" />
             <span className="text-sm font-semibold text-gray-700">View Projects</span>
           </button>
+          {isSiteEngineer && (
+            <button
+              onClick={() => setShowPermitModal(true)}
+              className="flex items-center justify-center gap-2 p-4 bg-orange-50 hover:bg-orange-100 rounded-xl transition-colors border border-orange-200"
+            >
+              <AlertIcon className="w-5 h-5 text-orange-600" />
+              <span className="text-sm font-semibold text-gray-700">Request Permit</span>
+            </button>
+          )}
         </div>
+
+        {/* Petty Cash Wallet - Site Engineer Only */}
+        {isSiteEngineer && (
+          <PettyCashWallet 
+            user={user}
+            assignedProject={assignedProject}
+            workerInfo={workerInfo}
+          />
+        )}
 
         {/* Worker QR Code Card - For Tool Checkout */}
         {isWorker && workerInfo && (
@@ -460,7 +531,7 @@ const Dashboard = () => {
             <CardContent>
               <div className="flex flex-col md:flex-row items-center gap-6 py-4">
                 <div className="flex-shrink-0">
-                  <WorkerQRCode 
+                  <WorkerQRCode
                     worker={{
                       id: workerInfo.id || user.id,
                       name: workerInfo.name || user.name,
@@ -478,7 +549,7 @@ const Dashboard = () => {
                     My Tool Checkout QR
                   </h3>
                   <p className="text-sm text-gray-600 mt-2">
-                    Show this QR code to your Site Engineer when borrowing or returning tools. 
+                    Show this QR code to your Site Engineer when borrowing or returning tools.
                     This links tools to your account for accountability.
                   </p>
                   <div className="mt-3 flex flex-wrap gap-2 justify-center md:justify-start">
@@ -658,6 +729,18 @@ const Dashboard = () => {
             </div>
           </CardContent>
         </Card>
+
+        {/* OTP Permit-to-Work Modal */}
+        {isSiteEngineer && (
+          <OTPPermitModal
+            isOpen={showPermitModal}
+            onClose={() => setShowPermitModal(false)}
+            onSubmit={handlePermitRequest}
+            user={user}
+            assignedProject={assignedProject}
+            isLoading={permitLoading}
+          />
+        )}
       </div>
     );
   }

@@ -207,3 +207,132 @@ INSERT INTO invoices (invoice_number, project_id, project_name, client_name, iss
     ('INV-2024-002', '22222222-2222-2222-2222-222222222222', 'Commercial Mall Construction', 'Metro Properties', '2024-12-01', '2024-12-20',
      '[{"description": "Site Preparation", "quantity": 1, "unit": "LS", "rate": 1500000, "amount": 1500000}, {"description": "Basement Excavation", "quantity": 1, "unit": "LS", "rate": 2000000, "amount": 2000000}]',
      3500000, 630000, 4130000, 'pending', NULL);
+
+-- ============================================
+-- CONTRACTORS TABLE
+-- ============================================
+CREATE TABLE IF NOT EXISTS contractors (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    company_name TEXT NOT NULL UNIQUE,
+    contact_person TEXT,
+    email TEXT,
+    phone TEXT,
+    address TEXT,
+    gstin TEXT,
+    license_number TEXT,
+    specializations TEXT[],
+    rating_avg NUMERIC(4,2) DEFAULT 0.00 CHECK (rating_avg >= 0 AND rating_avg <= 10),
+    total_projects INTEGER DEFAULT 0,
+    active_projects INTEGER DEFAULT 0,
+    completed_projects INTEGER DEFAULT 0,
+    is_active BOOLEAN DEFAULT true,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- ============================================
+-- CONTRACTOR RATINGS TABLE
+-- ============================================
+CREATE TABLE IF NOT EXISTS contractor_ratings (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    contractor_id UUID REFERENCES contractors(id) ON DELETE CASCADE,
+    project_id UUID REFERENCES projects(id) ON DELETE CASCADE,
+    rated_by TEXT NOT NULL,
+    overall_rating NUMERIC(4,2) NOT NULL CHECK (overall_rating >= 0 AND overall_rating <= 10),
+    quality_rating NUMERIC(4,2) CHECK (quality_rating >= 0 AND quality_rating <= 10),
+    timeline_rating NUMERIC(4,2) CHECK (timeline_rating >= 0 AND timeline_rating <= 10),
+    communication_rating NUMERIC(4,2) CHECK (communication_rating >= 0 AND communication_rating <= 10),
+    budget_adherence_rating NUMERIC(4,2) CHECK (budget_adherence_rating >= 0 AND budget_adherence_rating <= 10),
+    deadline_adherence_percent NUMERIC(5,2),
+    defects_count INTEGER DEFAULT 0,
+    payment_advice TEXT CHECK (payment_advice IN ('full-payment', 'hold-5', 'hold-10', 'hold-15', 'review-required')),
+    review_text TEXT,
+    rating_date TIMESTAMPTZ DEFAULT NOW(),
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- ============================================
+-- DEFECTS TABLE
+-- ============================================
+CREATE TABLE IF NOT EXISTS defects (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    project_id UUID REFERENCES projects(id) ON DELETE CASCADE,
+    contractor_id UUID REFERENCES contractors(id),
+    task_id UUID REFERENCES tasks(id),
+    defect_type TEXT CHECK (defect_type IN ('quality', 'safety', 'delay', 'material', 'workmanship', 'other')),
+    severity TEXT DEFAULT 'medium' CHECK (severity IN ('low', 'medium', 'high', 'critical')),
+    title TEXT NOT NULL,
+    description TEXT NOT NULL,
+    reported_by TEXT NOT NULL,
+    reported_date DATE DEFAULT CURRENT_DATE,
+    status TEXT DEFAULT 'open' CHECK (status IN ('open', 'in-progress', 'resolved', 'closed')),
+    resolution_notes TEXT,
+    resolved_date DATE,
+    resolved_by TEXT,
+    photos TEXT[],
+    location JSONB,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Add contractor_id to projects table
+ALTER TABLE projects ADD COLUMN IF NOT EXISTS contractor_id UUID REFERENCES contractors(id);
+ALTER TABLE projects ADD COLUMN IF NOT EXISTS contractor_rating NUMERIC(4,2) CHECK (contractor_rating >= 0 AND contractor_rating <= 10);
+ALTER TABLE projects ADD COLUMN IF NOT EXISTS payment_advice TEXT;
+
+-- Add actual_end_date to tasks for deadline tracking
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS actual_end_date DATE;
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS is_delayed BOOLEAN DEFAULT false;
+
+-- ============================================
+-- INDEXES FOR PERFORMANCE
+-- ============================================
+CREATE INDEX IF NOT EXISTS idx_contractors_rating ON contractors(rating_avg DESC);
+CREATE INDEX IF NOT EXISTS idx_contractors_active ON contractors(is_active);
+CREATE INDEX IF NOT EXISTS idx_contractor_ratings_contractor ON contractor_ratings(contractor_id);
+CREATE INDEX IF NOT EXISTS idx_contractor_ratings_project ON contractor_ratings(project_id);
+CREATE INDEX IF NOT EXISTS idx_defects_contractor ON defects(contractor_id);
+CREATE INDEX IF NOT EXISTS idx_defects_project ON defects(project_id);
+CREATE INDEX IF NOT EXISTS idx_defects_status ON defects(status);
+CREATE INDEX IF NOT EXISTS idx_defects_severity ON defects(severity);
+
+-- ============================================
+-- VIEWS FOR CONTRACTOR PERFORMANCE
+-- ============================================
+CREATE OR REPLACE VIEW contractor_performance AS
+SELECT 
+    c.id,
+    c.company_name,
+    c.rating_avg,
+    c.total_projects,
+    c.active_projects,
+    c.completed_projects,
+    COUNT(DISTINCT cr.id) as total_ratings,
+    AVG(cr.quality_rating) as avg_quality,
+    AVG(cr.timeline_rating) as avg_timeline,
+    AVG(cr.communication_rating) as avg_communication,
+    AVG(cr.budget_adherence_rating) as avg_budget_adherence,
+    AVG(cr.deadline_adherence_percent) as avg_deadline_adherence,
+    COUNT(DISTINCT CASE WHEN d.severity IN ('high', 'critical') THEN d.id END) as major_defects_count,
+    COUNT(DISTINCT CASE WHEN d.status = 'open' THEN d.id END) as open_defects_count,
+    COUNT(DISTINCT d.id) as total_defects_count
+FROM contractors c
+LEFT JOIN contractor_ratings cr ON c.id = cr.contractor_id
+LEFT JOIN defects d ON c.id = d.contractor_id
+GROUP BY c.id, c.company_name, c.rating_avg, c.total_projects, c.active_projects, c.completed_projects;
+
+-- ============================================
+-- SEED DATA FOR CONTRACTORS
+-- ============================================
+INSERT INTO contractors (id, company_name, contact_person, email, phone, specializations, rating_avg, total_projects, active_projects, completed_projects) VALUES
+    ('c1111111-1111-1111-1111-111111111111', 'XYZ Constructions', 'Ramesh Gupta', 'ramesh@xyzconstructions.com', '+91-9876543210', '{"civil", "structural"}', 8.5, 5, 1, 4),
+    ('c2222222-2222-2222-2222-222222222222', 'Modern Builders', 'Suresh Mehta', 'suresh@modernbuilders.com', '+91-9876543211', '{"civil", "interior"}', 7.8, 8, 2, 6),
+    ('c3333333-3333-3333-3333-333333333333', 'Infrastructure Corp', 'Vikram Singh', 'vikram@infracorp.com', '+91-9876543212', '{"structural", "MEP"}', 9.2, 12, 1, 11),
+    ('c4444444-4444-4444-4444-444444444444', 'Local Builders', 'Anil Kumar', 'anil@localbuilders.com', '+91-9876543213', '{"civil"}', 6.5, 3, 1, 2);
+
+-- Update existing projects with contractor_id
+UPDATE projects SET contractor_id = 'c1111111-1111-1111-1111-111111111111' WHERE contractor = 'XYZ Constructions';
+UPDATE projects SET contractor_id = 'c2222222-2222-2222-2222-222222222222' WHERE contractor = 'Modern Builders';
+UPDATE projects SET contractor_id = 'c3333333-3333-3333-3333-333333333333' WHERE contractor = 'Infrastructure Corp';
+UPDATE projects SET contractor_id = 'c4444444-4444-4444-4444-444444444444' WHERE contractor = 'Local Builders';

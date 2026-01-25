@@ -1,19 +1,26 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Card, CardTitle, CardContent } from '../components/ui/Card';
 import { Badge, StatusBadge } from '../components/ui/Badge';
 import ProgressBar from '../components/ui/ProgressBar';
 import { Loader } from '../components/ui/Loader';
 import { FolderIcon, CheckIcon, AlertIcon } from '../components/ui/Icons';
-import { formatCurrency, formatDate } from '../utils/helpers';
+import { formatCurrency, formatDate, getRatingColor, getPaymentAdvice } from '../utils/helpers';
 import { api } from '../services/api';
+import { contractorsApi, defectsApi, contractorRatingsApi } from '../services/api';
 import TaskFormModal from '../components/TaskFormModal';
 import ProjectFormModal from '../components/ProjectFormModal';
+import ContractorRatingModal from '../components/ContractorRatingModal';
+import DefectFormModal from '../components/DefectFormModal';
 
 const Projects = () => {
+  const navigate = useNavigate();
   const [selectedProject, setSelectedProject] = useState(null);
   const [filterStatus, setFilterStatus] = useState('all');
   const [projects, setProjects] = useState([]);
   const [tasks, setTasks] = useState([]);
+  const [contractors, setContractors] = useState([]);
+  const [defects, setDefects] = useState([]);
   const [loading, setLoading] = useState(true);
 
   // Task management state
@@ -27,16 +34,26 @@ const Projects = () => {
   const [editingProject, setEditingProject] = useState(null);
   const [deleteConfirmProject, setDeleteConfirmProject] = useState(null);
 
-  // Fetch projects and tasks
+  // Contractor rating state
+  const [ratingModalOpen, setRatingModalOpen] = useState(false);
+  const [ratingProject, setRatingProject] = useState(null);
+
+  // Defect management state
+  const [defectModalOpen, setDefectModalOpen] = useState(false);
+  const [editingDefect, setEditingDefect] = useState(null);
+
+  // Fetch projects, tasks, contractors, and defects
   const fetchData = async () => {
     try {
       setLoading(true);
-      const [projectsData, tasksData] = await Promise.all([
+      const [projectsData, tasksData, contractorsData] = await Promise.all([
         api.projects.getAll(),
-        api.tasks.getAll()
+        api.tasks.getAll(),
+        contractorsApi.getAll()
       ]);
       setProjects(projectsData || []);
       setTasks(tasksData || []);
+      setContractors(contractorsData || []);
     } catch (err) {
       console.error('Failed to fetch data:', err);
     } finally {
@@ -44,9 +61,25 @@ const Projects = () => {
     }
   };
 
+  const fetchDefects = async (projectId) => {
+    try {
+      const defectsData = await defectsApi.getByProject(projectId);
+      setDefects(defectsData || []);
+    } catch (err) {
+      console.error('Failed to fetch defects:', err);
+      setDefects([]);
+    }
+  };
+
   useEffect(() => {
     fetchData();
   }, []);
+
+  useEffect(() => {
+    if (selectedProject) {
+      fetchDefects(selectedProject.id);
+    }
+  }, [selectedProject]);
 
   const filteredProjects = filterStatus === 'all'
     ? projects
@@ -354,6 +387,34 @@ const Projects = () => {
                   </div>
                   <span className="text-gray-700">{siteEngineer}</span>
                 </div>
+
+                {/* Contractor Rating */}
+                {project.contractor && (
+                  <div className="mt-2 flex items-center justify-between">
+                    <div className="flex items-center gap-2 text-sm text-gray-700">
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+                      </svg>
+                      <span className="text-xs">{project.contractor}</span>
+                    </div>
+                    {project.contractor_rating && (
+                      <Badge className={`text-xs ${getRatingColor(project.contractor_rating)}`}>
+                        {project.contractor_rating}/10
+                      </Badge>
+                    )}
+                  </div>
+                )}
+
+                {/* Defects Badge */}
+                {projectTasks.length > 0 && (
+                  <div className="mt-2 flex gap-2">
+                    {project.status === 'completed' && !project.contractor_rating && (
+                      <Badge variant="warning" className="text-xs">
+                        ⭐ Rate Contractor
+                      </Badge>
+                    )}
+                  </div>
+                )}
               </Card>
             );
           })}
@@ -375,6 +436,22 @@ const Projects = () => {
                   <p className="text-sm text-gray-600 mt-1">{selectedProject.code}</p>
                 </div>
                 <div className="flex items-center gap-2">
+                  {/* Rate/sq.ft Button - Only for Residential Complex Tower A */}
+                  {selectedProject.name?.includes('Residential Complex') && selectedProject.name?.includes('Tower A') && (
+                    <button
+                      onClick={() => {
+                        setSelectedProject(null);
+                        navigate('/flat-inventory');
+                      }}
+                      className="flex items-center gap-1.5 px-3 py-1.5 bg-gradient-to-r from-purple-600 to-indigo-600 text-white hover:from-purple-700 hover:to-indigo-700 rounded-lg font-medium transition-all shadow-sm"
+                      title="View Flat Inventory & Rate Analysis"
+                    >
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                      </svg>
+                      <span className="hidden sm:inline">Rate/sq.ft</span>
+                    </button>
+                  )}
                   {/* Edit Button */}
                   <button
                     onClick={() => {
@@ -425,10 +502,95 @@ const Projects = () => {
                     <p className="font-medium text-gray-900">{getProp(selectedProject, 'site_engineer', 'siteEngineer')}</p>
                   </div>
                   <div>
-                    <p className="text-sm text-gray-600">Contractor</p>
-                    <p className="font-medium text-gray-900">{selectedProject.contractor}</p>
+                    <p className="text-sm text-gray-600 mb-1">Contractor</p>
+                    <div className="flex items-center justify-between">
+                      <p className="font-medium text-gray-900">{selectedProject.contractor}</p>
+                      {selectedProject.contractor_rating && (
+                        <Badge className={`ml-2 ${getRatingColor(selectedProject.contractor_rating)}`}>
+                          {selectedProject.contractor_rating}/10
+                        </Badge>
+                      )}
+                    </div>
+                    {selectedProject.status === 'completed' && !selectedProject.contractor_rating && (
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          const contractor = contractors.find(c => c.id === selectedProject.contractor_id);
+                          setRatingProject(selectedProject);
+                          setRatingModalOpen(true);
+                        }}
+                        className="mt-2 text-xs text-blue-600 hover:text-blue-700 font-medium"
+                      >
+                        ⭐ Rate Contractor Performance
+                      </button>
+                    )}
+                    {selectedProject.payment_advice && (
+                      <div className={`mt-2 px-2 py-1 rounded text-xs font-medium ${getPaymentAdvice(selectedProject.contractor_rating).color}`}>
+                        {getPaymentAdvice(selectedProject.contractor_rating).label}
+                      </div>
+                    )}
                   </div>
                 </div>
+
+                {/* Contractor Performance Section (shown when rated) */}
+                {selectedProject.contractor_rating && (
+                  <div className="bg-gradient-to-r from-purple-50 to-blue-50 border border-purple-200 rounded-lg p-4 mb-6">
+                    <h4 className="font-semibold text-purple-900 mb-3">Contractor Performance</h4>
+
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
+                      <div className="text-center">
+                        <p className={`text-3xl font-bold ${getRatingColor(selectedProject.contractor_rating).replace('bg-', 'text-').replace('-100', '-600')}`}>
+                          {selectedProject.contractor_rating}/10
+                        </p>
+                        <p className="text-xs text-purple-700 mt-1">Overall Rating</p>
+                      </div>
+                      <div className="text-center">
+                        <p className="text-2xl font-bold text-gray-900">
+                          {defects.filter(d => d.status === 'open').length}
+                        </p>
+                        <p className="text-xs text-gray-600 mt-1">Open Defects</p>
+                      </div>
+                      <div className="text-center">
+                        <p className="text-2xl font-bold text-gray-900">
+                          {defects.filter(d => d.severity === 'high' || d.severity === 'critical').length}
+                        </p>
+                        <p className="text-xs text-gray-600 mt-1">Critical Issues</p>
+                      </div>
+                      <div className="text-center">
+                        <p className="text-2xl font-bold text-gray-900">
+                          {Math.round((getProjectTasks(selectedProject.id).filter(t => t.status === 'completed' && (!t.actual_end_date || !t.end_date || new Date(t.actual_end_date) <= new Date(t.end_date))).length / Math.max(getProjectTasks(selectedProject.id).filter(t => t.status === 'completed').length, 1)) * 100)}%
+                        </p>
+                        <p className="text-xs text-gray-600 mt-1">On-Time Tasks</p>
+                      </div>
+                    </div>
+
+                    {/* Payment Advice Banner */}
+                    <div className={`p-3 rounded-lg ${getPaymentAdvice(selectedProject.contractor_rating).color} border border-opacity-30`}>
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xl">{getPaymentAdvice(selectedProject.contractor_rating).icon}</span>
+                          <div>
+                            <p className="font-semibold">{getPaymentAdvice(selectedProject.contractor_rating).label}</p>
+                            <p className="text-sm">{getPaymentAdvice(selectedProject.contractor_rating).message}</p>
+                          </div>
+                        </div>
+                        {selectedProject.status === 'completed' && (
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              const contractor = contractors.find(c => c.id === selectedProject.contractor_id);
+                              setRatingProject(selectedProject);
+                              setRatingModalOpen(true);
+                            }}
+                            className="text-xs text-blue-600 hover:text-blue-700 font-medium underline"
+                          >
+                            Update Rating
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )}
 
                 {/* Progress Overview */}
                 <div className="bg-gray-50 rounded-lg p-4 mb-6">
@@ -545,11 +707,158 @@ const Projects = () => {
                     )}
                   </div>
                 </div>
+
+                {/* Defects & Issues Section */}
+                <div className="mt-6">
+                  <div className="flex items-center justify-between mb-4">
+                    <div>
+                      <h4 className="font-semibold text-gray-900">
+                        Defects & Issues History
+                      </h4>
+                      <p className="text-xs text-gray-600 mt-1">
+                        {defects.filter(d => d.status === 'open').length} open • {defects.filter(d => d.status === 'resolved').length} resolved • {defects.length} total
+                      </p>
+                    </div>
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setEditingDefect(null);
+                        setDefectModalOpen(true);
+                      }}
+                      className="flex items-center gap-1.5 px-3 py-1.5 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors text-sm font-medium"
+                    >
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                      </svg>
+                      Report Issue
+                    </button>
+                  </div>
+
+                  {/* Defect Statistics */}
+                  {defects.length > 0 && (
+                    <div className="grid grid-cols-4 gap-3 mb-4">
+                      <div className="bg-red-50 border border-red-200 rounded-lg p-3 text-center">
+                        <p className="text-2xl font-bold text-red-600">
+                          {defects.filter(d => d.severity === 'critical').length}
+                        </p>
+                        <p className="text-xs text-red-700">Critical (-2.0 each)</p>
+                      </div>
+                      <div className="bg-orange-50 border border-orange-200 rounded-lg p-3 text-center">
+                        <p className="text-2xl font-bold text-orange-600">
+                          {defects.filter(d => d.severity === 'high').length}
+                        </p>
+                        <p className="text-xs text-orange-700">High (-1.0 each)</p>
+                      </div>
+                      <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3 text-center">
+                        <p className="text-2xl font-bold text-yellow-600">
+                          {defects.filter(d => d.severity === 'medium').length}
+                        </p>
+                        <p className="text-xs text-yellow-700">Medium (-0.5 each)</p>
+                      </div>
+                      <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 text-center">
+                        <p className="text-2xl font-bold text-blue-600">
+                          {defects.filter(d => d.severity === 'low').length}
+                        </p>
+                        <p className="text-xs text-blue-700">Low (-0.2 each)</p>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="space-y-3">
+                    {defects.length === 0 ? (
+                      <div className="text-center py-6 bg-green-50 rounded-lg border border-green-200">
+                        <svg className="w-10 h-10 text-green-500 mx-auto mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        <p className="text-green-700 font-medium">No defects reported</p>
+                        <p className="text-sm text-green-600 mt-1">Great work! Keep it up.</p>
+                      </div>
+                    ) : (
+                      defects.map((defect) => (
+                        <div key={defect.id} className={`border-2 rounded-lg p-4 ${defect.status === 'open' ? 'bg-red-50 border-red-200' : defect.status === 'resolved' ? 'bg-green-50 border-green-200' : 'bg-gray-50 border-gray-200'}`}>
+                          <div className="flex items-start justify-between mb-2">
+                            <div className="flex-1">
+                              <div className="flex items-center gap-2 mb-2">
+                                <Badge className={`text-xs font-semibold ${defect.severity === 'critical' ? 'bg-red-600 text-white' : defect.severity === 'high' ? 'bg-orange-500 text-white' : defect.severity === 'medium' ? 'bg-yellow-500 text-white' : 'bg-blue-500 text-white'}`}>
+                                  {defect.severity.toUpperCase()}
+                                </Badge>
+                                <Badge variant="secondary" className="text-xs capitalize">
+                                  {defect.defect_type.replace('_', ' ')}
+                                </Badge>
+                                <Badge variant={defect.status === 'open' ? 'danger' : defect.status === 'resolved' ? 'success' : 'default'} className="text-xs capitalize">
+                                  {defect.status}
+                                </Badge>
+                                {defect.status === 'open' && (
+                                  <span className="text-xs text-red-600 font-medium">
+                                    Rating Impact: {defect.severity === 'critical' ? '-2.0' : defect.severity === 'high' ? '-1.0' : defect.severity === 'medium' ? '-0.5' : '-0.2'}
+                                  </span>
+                                )}
+                              </div>
+                              <h5 className="font-semibold text-gray-900">{defect.title}</h5>
+                              <p className="text-sm text-gray-600 mt-1">{defect.description}</p>
+                              <div className="flex items-center justify-between mt-3 text-xs">
+                                <span className="text-gray-500">
+                                  Reported by <span className="font-medium">{defect.reported_by}</span> on {formatDate(defect.reported_date, 'date')}
+                                </span>
+                                {defect.resolved_date && (
+                                  <span className="text-green-600 font-medium">
+                                    ✓ Resolved on {formatDate(defect.resolved_date, 'date')}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
               </div>
             </div>
           </div>
         </div>
       )}
+
+      {/* Contractor Rating Modal */}
+      <ContractorRatingModal
+        isOpen={ratingModalOpen}
+        onClose={() => {
+          setRatingModalOpen(false);
+          setRatingProject(null);
+        }}
+        project={ratingProject}
+        contractor={contractors.find(c => c.id === ratingProject?.contractor_id)}
+        onRatingSubmitted={async () => {
+          await fetchData();
+          // Reload the selected project to show updated rating
+          if (selectedProject && selectedProject.id === ratingProject?.id) {
+            try {
+              const updatedProject = await api.projects.getById(selectedProject.id);
+              setSelectedProject(updatedProject);
+            } catch (error) {
+              console.error('Error reloading project:', error);
+            }
+          }
+        }}
+      />
+
+      {/* Defect Form Modal */}
+      <DefectFormModal
+        isOpen={defectModalOpen}
+        onClose={() => {
+          setDefectModalOpen(false);
+          setEditingDefect(null);
+        }}
+        project={selectedProject}
+        contractor={contractors.find(c => c.id === selectedProject?.contractor_id)}
+        tasks={getProjectTasks(selectedProject?.id)}
+        defect={editingDefect}
+        onDefectSubmitted={() => {
+          if (selectedProject) {
+            fetchDefects(selectedProject.id);
+          }
+        }}
+      />
 
       {/* Task Form Modal */}
       <TaskFormModal

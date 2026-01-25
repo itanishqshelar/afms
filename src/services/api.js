@@ -236,6 +236,288 @@ export const materialsApi = {
 };
 
 // ============================================
+// CONTRACTORS
+// ============================================
+
+export const contractorsApi = {
+    async getAll() {
+        const { data, error } = await supabase
+            .from('contractors')
+            .select('*')
+            .order('rating_avg', { ascending: false });
+
+        if (error) throw error;
+        return data;
+    },
+
+    async getActive() {
+        const { data, error } = await supabase
+            .from('contractors')
+            .select('*')
+            .eq('is_active', true)
+            .order('company_name', { ascending: true });
+
+        if (error) throw error;
+        return data;
+    },
+
+    async getById(id) {
+        const { data, error } = await supabase
+            .from('contractors')
+            .select('*')
+            .eq('id', id)
+            .single();
+
+        if (error) throw error;
+        return data;
+    },
+
+    async create(contractor) {
+        const { data, error } = await supabase
+            .from('contractors')
+            .insert([contractor])
+            .select()
+            .single();
+
+        if (error) throw error;
+        return data;
+    },
+
+    async update(id, updates) {
+        const { data, error } = await supabase
+            .from('contractors')
+            .update({ ...updates, updated_at: new Date().toISOString() })
+            .eq('id', id)
+            .select()
+            .single();
+
+        if (error) throw error;
+        return data;
+    },
+
+    async delete(id) {
+        const { error } = await supabase
+            .from('contractors')
+            .delete()
+            .eq('id', id);
+
+        if (error) throw error;
+        return true;
+    },
+
+    async getPerformanceMetrics(contractorId) {
+        const { data, error } = await supabase
+            .from('contractor_performance')
+            .select('*')
+            .eq('id', contractorId)
+            .single();
+
+        if (error) throw error;
+        return data;
+    },
+
+    async updateRating(contractorId, newRating) {
+        // Get current ratings to calculate new average
+        const { data: ratings } = await supabase
+            .from('contractor_ratings')
+            .select('overall_rating')
+            .eq('contractor_id', contractorId);
+
+        const allRatings = [...(ratings || []).map(r => r.overall_rating), newRating];
+        const avgRating = allRatings.reduce((a, b) => a + b, 0) / allRatings.length;
+
+        const { data, error } = await supabase
+            .from('contractors')
+            .update({
+                rating_avg: Math.round(avgRating * 10) / 10,
+                updated_at: new Date().toISOString()
+            })
+            .eq('id', contractorId)
+            .select()
+            .single();
+
+        if (error) throw error;
+        return data;
+    }
+};
+
+// ============================================
+// CONTRACTOR RATINGS
+// ============================================
+
+export const contractorRatingsApi = {
+    async getAll() {
+        const { data, error } = await supabase
+            .from('contractor_ratings')
+            .select('*')
+            .order('rating_date', { ascending: false });
+
+        if (error) throw error;
+        return data;
+    },
+
+    async getByContractor(contractorId) {
+        const { data, error } = await supabase
+            .from('contractor_ratings')
+            .select('*')
+            .eq('contractor_id', contractorId)
+            .order('rating_date', { ascending: false });
+
+        if (error) throw error;
+        return data;
+    },
+
+    async getByProject(projectId) {
+        const { data, error } = await supabase
+            .from('contractor_ratings')
+            .select('*')
+            .eq('project_id', projectId)
+            .single();
+
+        if (error && error.code !== 'PGRST116') throw error; // PGRST116 = no rows
+        return data;
+    },
+
+    async create(rating) {
+        const { data, error } = await supabase
+            .from('contractor_ratings')
+            .insert([rating])
+            .select()
+            .single();
+
+        if (error) throw error;
+
+        // Update contractor's average rating
+        await contractorsApi.updateRating(rating.contractor_id, rating.overall_rating);
+
+        // Update project with rating and payment advice
+        await projectsApi.update(rating.project_id, {
+            contractor_rating: rating.overall_rating,
+            payment_advice: rating.payment_advice
+        });
+
+        return data;
+    },
+
+    async update(id, updates) {
+        const { data, error } = await supabase
+            .from('contractor_ratings')
+            .update({ ...updates, updated_at: new Date().toISOString() })
+            .eq('id', id)
+            .select()
+            .single();
+
+        if (error) throw error;
+        return data;
+    }
+};
+
+// ============================================
+// DEFECTS
+// ============================================
+
+export const defectsApi = {
+    async getAll() {
+        const { data, error } = await supabase
+            .from('defects')
+            .select('*')
+            .order('reported_date', { ascending: false });
+
+        if (error) throw error;
+        return data;
+    },
+
+    async getByProject(projectId) {
+        const { data, error } = await supabase
+            .from('defects')
+            .select('*')
+            .eq('project_id', projectId)
+            .order('reported_date', { ascending: false });
+
+        if (error) throw error;
+        return data;
+    },
+
+    async getByContractor(contractorId) {
+        const { data, error } = await supabase
+            .from('defects')
+            .select('*')
+            .eq('contractor_id', contractorId)
+            .order('reported_date', { ascending: false });
+
+        if (error) throw error;
+        return data;
+    },
+
+    async getByStatus(status) {
+        const { data, error } = await supabase
+            .from('defects')
+            .select('*')
+            .eq('status', status)
+            .order('reported_date', { ascending: false });
+
+        if (error) throw error;
+        return data;
+    },
+
+    async create(defect) {
+        const { data, error } = await supabase
+            .from('defects')
+            .insert([defect])
+            .select()
+            .single();
+
+        if (error) throw error;
+        return data;
+    },
+
+    async update(id, updates) {
+        const { data, error } = await supabase
+            .from('defects')
+            .update({ ...updates, updated_at: new Date().toISOString() })
+            .eq('id', id)
+            .select()
+            .single();
+
+        if (error) throw error;
+        return data;
+    },
+
+    async updateStatus(id, status, resolutionNotes = null, resolvedBy = null) {
+        const updates = {
+            status,
+            updated_at: new Date().toISOString()
+        };
+
+        if (status === 'resolved' || status === 'closed') {
+            updates.resolved_date = new Date().toISOString().split('T')[0];
+            updates.resolution_notes = resolutionNotes;
+            updates.resolved_by = resolvedBy;
+        }
+
+        const { data, error } = await supabase
+            .from('defects')
+            .update(updates)
+            .eq('id', id)
+            .select()
+            .single();
+
+        if (error) throw error;
+        return data;
+    },
+
+    async delete(id) {
+        const { error } = await supabase
+            .from('defects')
+            .delete()
+            .eq('id', id);
+
+        if (error) throw error;
+        return true;
+    }
+};
+
+// ============================================
 // ATTENDANCE
 // ============================================
 
@@ -1093,6 +1375,119 @@ export const dashboardApi = {
     }
 };
 
+// ============================================
+// PERMIT REQUESTS (OTP Permit-to-Work)
+// ============================================
+
+export const permitRequestsApi = {
+    // Generate a random 6-digit OTP
+    generateOTP() {
+        return Math.floor(100000 + Math.random() * 900000).toString();
+    },
+
+    async create(requestData) {
+        const otpCode = this.generateOTP();
+        const expiresAt = new Date();
+        expiresAt.setHours(expiresAt.getHours() + 24);
+
+        const { data, error } = await supabase
+            .from('permit_requests')
+            .insert([{
+                ...requestData,
+                otp_code: otpCode,
+                status: 'pending',
+                expires_at: expiresAt.toISOString()
+            }])
+            .select()
+            .single();
+
+        if (error) throw error;
+        return data;
+    },
+
+    async getAll() {
+        const { data, error } = await supabase
+            .from('permit_requests')
+            .select('*')
+            .order('created_at', { ascending: false });
+
+        if (error) throw error;
+        return data;
+    },
+
+    async getByRequester(requesterId) {
+        const { data, error } = await supabase
+            .from('permit_requests')
+            .select('*')
+            .eq('requester_id', requesterId)
+            .order('created_at', { ascending: false });
+
+        if (error) throw error;
+        return data;
+    },
+
+    async getPending() {
+        const { data, error } = await supabase
+            .from('permit_requests')
+            .select('*')
+            .eq('status', 'pending')
+            .order('created_at', { ascending: false });
+
+        if (error) throw error;
+        return data;
+    },
+
+    async approve(id, approvedBy) {
+        const { data, error } = await supabase
+            .from('permit_requests')
+            .update({
+                status: 'approved',
+                approved_by: approvedBy,
+                approved_at: new Date().toISOString()
+            })
+            .eq('id', id)
+            .select()
+            .single();
+
+        if (error) throw error;
+        return data;
+    },
+
+    async reject(id, rejectedBy, reason) {
+        const { data, error } = await supabase
+            .from('permit_requests')
+            .update({
+                status: 'rejected',
+                approved_by: rejectedBy,
+                rejection_reason: reason
+            })
+            .eq('id', id)
+            .select()
+            .single();
+
+        if (error) throw error;
+        return data;
+    },
+
+    async verifyOtp(id, otp) {
+        const { data, error } = await supabase
+            .from('permit_requests')
+            .select('*')
+            .eq('id', id)
+            .eq('otp_code', otp)
+            .single();
+
+        if (error || !data) return false;
+
+        // Check if expired
+        if (new Date(data.expires_at) < new Date()) {
+            return false;
+        }
+
+        return true;
+    }
+};
+
 // Export a combined API object for convenience
 export const api = {
     projects: projectsApi,
@@ -1105,7 +1500,8 @@ export const api = {
     workers: workersApi,
     mlAnalytics: mlAnalyticsApi,
     dashboard: dashboardApi,
-    faceStorage: faceStorageApi
+    faceStorage: faceStorageApi,
+    permitRequests: permitRequestsApi
 };
 
 export default api;
