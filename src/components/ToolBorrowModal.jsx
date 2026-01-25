@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Modal } from './ui/Modal';
 import { Button } from './ui/Button';
 import { Input } from './ui/Input';
@@ -27,6 +27,7 @@ export function ToolBorrowModal({
 }) {
   const [mode, setMode] = useState('borrow'); // 'borrow' or 'return'
   const [scanType, setScanType] = useState(null); // 'tool' or 'worker'
+  const scanTypeRef = useRef(null); // Ref to track scan type for callbacks
   const [isQRScannerOpen, setIsQRScannerOpen] = useState(false);
   
   // Scanned data
@@ -37,6 +38,9 @@ export function ToolBorrowModal({
   // Form data
   const [notes, setNotes] = useState('');
   const [conditionOnReturn, setConditionOnReturn] = useState('Good');
+  
+  // Track completed transactions
+  const [checkoutComplete, setCheckoutComplete] = useState(false);
   
   // State
   const [loading, setLoading] = useState(false);
@@ -73,26 +77,32 @@ export function ToolBorrowModal({
       setError(null);
       setSuccess(null);
       setScanType(null);
+      setCheckoutComplete(false);
     }
   }, [isOpen]);
 
   // Open scanner for specific type
   const openScanner = (type) => {
     setScanType(type);
+    scanTypeRef.current = type; // Store in ref for callback
     setIsQRScannerOpen(true);
     setError(null);
   };
 
   // Handle QR scan result
   const handleQRScan = async (qrCode) => {
+    const currentScanType = scanTypeRef.current; // Use ref value
+    console.log('QR Scanned:', qrCode, 'scanType:', currentScanType);
     setIsQRScannerOpen(false);
     setError(null);
     setLoading(true);
 
     try {
-      if (scanType === 'tool') {
+      if (currentScanType === 'tool') {
+        console.log('Processing as TOOL QR');
         // Scanning a tool QR code (TOOL-XXX-XXX format)
         const result = await mockToolsAPI.getByQRCode(qrCode);
+        console.log('Tool lookup result:', result);
         
         if (!result.success || !result.data) {
           // Check if this might be a worker QR scanned by mistake
@@ -121,7 +131,8 @@ export function ToolBorrowModal({
             setMode('borrow');
           }
         }
-      } else if (scanType === 'worker') {
+      } else if (currentScanType === 'worker') {
+        console.log('Processing as WORKER QR');
         // Scanning a worker QR code (WORKER-XXX format)
         if (!qrCode.startsWith('WORKER-')) {
           setError('This is not a Worker QR code. Worker QR codes start with "WORKER-"');
@@ -130,12 +141,15 @@ export function ToolBorrowModal({
 
         // Extract worker ID from QR code
         const workerIdFromQR = qrCode.replace('WORKER-', '');
+        console.log('Looking for worker with ID:', workerIdFromQR);
+        console.log('Available workers:', workers.map(w => ({ id: w.id, username: w.username, name: w.name })));
         
         // Find worker in the list
         const worker = workers.find(w => 
           w.id === workerIdFromQR || 
           w.username === workerIdFromQR
         );
+        console.log('Found worker:', worker);
 
         if (!worker) {
           setError(`Worker not found. QR code: ${qrCode}`);
@@ -182,16 +196,12 @@ export function ToolBorrowModal({
       if (result.success) {
         setSuccess(`✓ ${scannedTool.name} checked out to ${scannedWorker.name}`);
         setScannedTool({ ...scannedTool, status: 'borrowed' });
+        setCheckoutComplete(true);
         loadActiveBorrowings();
         if (onSuccess) onSuccess();
         
-        // Reset for next transaction after delay
-        setTimeout(() => {
-          setScannedTool(null);
-          setScannedWorker(null);
-          setSuccess(null);
-          setNotes('');
-        }, 2500);
+        // Don't auto-clear - keep the success state visible
+        // User can close modal or scan new tool
       } else {
         setError(result.message);
       }
@@ -221,16 +231,11 @@ export function ToolBorrowModal({
         setSuccess(`✓ ${scannedTool.name} returned successfully`);
         setScannedTool({ ...scannedTool, status: 'available' });
         setCurrentBorrowing(null);
+        setCheckoutComplete(true);
         loadActiveBorrowings();
         if (onSuccess) onSuccess();
         
-        // Reset for next transaction after delay
-        setTimeout(() => {
-          setScannedTool(null);
-          setScannedWorker(null);
-          setSuccess(null);
-          setNotes('');
-        }, 2500);
+        // Don't auto-clear - keep the success state visible
       } else {
         setError(result.message);
       }
@@ -498,7 +503,7 @@ export function ToolBorrowModal({
           {/* Notes Input */}
           {(scannedTool && (mode === 'borrow' ? scannedWorker : true)) && (
             <div className="space-y-4 border-t pt-4">
-              {mode === 'return' && (
+              {mode === 'return' && !checkoutComplete && (
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">
                     Condition on Return
@@ -516,23 +521,53 @@ export function ToolBorrowModal({
                 </div>
               )}
 
-              <Input
-                label="Notes (Optional)"
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder={mode === 'borrow' ? 'e.g. For wall drilling work' : 'e.g. Minor wear on blade'}
-              />
+              {!checkoutComplete && (
+                <Input
+                  label="Notes (Optional)"
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder={mode === 'borrow' ? 'e.g. For wall drilling work' : 'e.g. Minor wear on blade'}
+                />
+              )}
 
               {/* Action Buttons */}
               <div className="flex gap-3">
-                <Button
-                  onClick={mode === 'borrow' ? handleBorrow : handleReturn}
-                  variant={mode === 'borrow' ? 'primary' : 'success'}
-                  className="flex-1"
-                  disabled={loading || (mode === 'borrow' ? !canBorrow : !canReturn)}
-                >
-                  {loading ? 'Processing...' : mode === 'borrow' ? 'Confirm Checkout' : 'Confirm Return'}
-                </Button>
+                {checkoutComplete ? (
+                  <>
+                    <Button
+                      onClick={() => {
+                        setScannedTool(null);
+                        setScannedWorker(null);
+                        setSuccess(null);
+                        setNotes('');
+                        setCheckoutComplete(false);
+                      }}
+                      variant="primary"
+                      className="flex-1"
+                    >
+                      <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z" />
+                      </svg>
+                      Scan Another Tool
+                    </Button>
+                    <Button
+                      onClick={onClose}
+                      variant="outline"
+                      className="flex-1"
+                    >
+                      Done
+                    </Button>
+                  </>
+                ) : (
+                  <Button
+                    onClick={mode === 'borrow' ? handleBorrow : handleReturn}
+                    variant={mode === 'borrow' ? 'primary' : 'success'}
+                    className="flex-1"
+                    disabled={loading || (mode === 'borrow' ? !canBorrow : !canReturn)}
+                  >
+                    {loading ? 'Processing...' : mode === 'borrow' ? 'Confirm Checkout' : 'Confirm Return'}
+                  </Button>
+                )}
               </div>
             </div>
           )}
