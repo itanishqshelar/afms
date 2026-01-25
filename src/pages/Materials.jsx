@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { jsPDF } from 'jspdf';
+import autoTable from 'jspdf-autotable';
 import { useAuth } from '../components/context/AuthContext';
 import { useNetwork } from '../components/context/NetworkContext';
 import { Card, CardTitle, CardContent } from '../components/ui/Card';
@@ -8,7 +10,7 @@ import Button from '../components/ui/Button';
 import { Badge, StatusBadge } from '../components/ui/Badge';
 import { Loader } from '../components/ui/Loader';
 import Modal from '../components/ui/Modal';
-import { BoxIcon, PlusIcon, CheckIcon, XIcon, AlertIcon, WarehouseIcon } from '../components/ui/Icons';
+import { BoxIcon, PlusIcon, CheckIcon, XIcon, AlertIcon, WarehouseIcon, DownloadIcon } from '../components/ui/Icons';
 import { formatDate, formatCurrency, generateId } from '../utils/helpers';
 import { api } from '../services/api';
 import { supabase } from '../lib/supabaseClient';
@@ -292,6 +294,162 @@ const Materials = () => {
   // Helper to get property with snake_case or camelCase fallback
   const getProp = (obj, snakeCase, camelCase) => obj[snakeCase] ?? obj[camelCase];
 
+  // Generate and download Purchase Order PDF
+  const handleDownloadPurchaseOrder = (request) => {
+    try {
+      const doc = new jsPDF();
+
+      const projectName = getProp(request, 'project_name', 'projectName');
+      const requestedBy = getProp(request, 'requested_by', 'requestedBy');
+      const requestDate = formatDate(getProp(request, 'request_date', 'requestDate'), 'date');
+      const requiredBy = formatDate(getProp(request, 'required_by', 'requiredBy'), 'date');
+      const estimatedCost = getProp(request, 'estimated_cost', 'estimatedCost');
+      const items = request.items || [];
+      const poNumber = `PO-${request.id?.toString().slice(-8).toUpperCase() || Date.now()}`;
+
+      // Header - Company Branding
+      doc.setFillColor(41, 128, 185);
+      doc.rect(0, 0, 210, 40, 'F');
+
+      doc.setFontSize(24);
+      doc.setTextColor(255, 255, 255);
+      doc.text('PURCHASE ORDER', 14, 25);
+
+      doc.setFontSize(10);
+      doc.text('Construction Site Management', 14, 33);
+
+      // PO Details Box
+      doc.setFillColor(240, 240, 240);
+      doc.rect(130, 10, 65, 25, 'F');
+      doc.setFontSize(10);
+      doc.setTextColor(60, 60, 60);
+      doc.text(`PO #: ${poNumber}`, 135, 18);
+      doc.text(`Date: ${requestDate}`, 135, 24);
+      doc.text(`Required: ${requiredBy}`, 135, 30);
+
+      // Company Details
+      doc.setTextColor(0);
+      doc.setFontSize(10);
+      doc.text('From:', 14, 52);
+      doc.setFont(undefined, 'bold');
+      doc.text('Construction Site Management Pvt. Ltd.', 14, 58);
+      doc.setFont(undefined, 'normal');
+      doc.text('123 Construction Avenue', 14, 64);
+      doc.text('Mumbai, Maharashtra 400001', 14, 70);
+      doc.text('Email: procurement@csm.com', 14, 76);
+      doc.text('Phone: +91 22 1234 5678', 14, 82);
+
+      // Project Details Box
+      doc.setFillColor(245, 247, 250);
+      doc.rect(110, 48, 85, 38, 'F');
+      doc.setDrawColor(200, 200, 200);
+      doc.rect(110, 48, 85, 38, 'S');
+      doc.setFontSize(10);
+      doc.setTextColor(100);
+      doc.text('Project:', 115, 56);
+      doc.setTextColor(0);
+      doc.setFont(undefined, 'bold');
+      doc.text(projectName || 'N/A', 115, 62);
+      doc.setFont(undefined, 'normal');
+      doc.setTextColor(100);
+      doc.text('Requested By:', 115, 72);
+      doc.setTextColor(0);
+      doc.text(requestedBy || 'N/A', 115, 78);
+
+      // Status Badge
+      const status = request.status || 'pending';
+      const statusColors = {
+        pending: [255, 193, 7],
+        approved: [40, 167, 69],
+        rejected: [220, 53, 69]
+      };
+      const statusColor = statusColors[status] || statusColors.pending;
+      doc.setFillColor(...statusColor);
+      doc.roundedRect(14, 90, 35, 8, 2, 2, 'F');
+      doc.setFontSize(8);
+      doc.setTextColor(255, 255, 255);
+      doc.text(status.toUpperCase(), 18, 95);
+
+      // Items Table - Only Item Name and Quantity
+      const tableColumn = ['#', 'Item Name', 'Quantity'];
+      const tableRows = [];
+
+      items.forEach((item, index) => {
+        const quantity = parseFloat(item.quantity) || 0;
+        const itemData = [
+          (index + 1).toString(),
+          item.name || 'N/A',
+          quantity.toString()
+        ];
+        tableRows.push(itemData);
+      });
+
+      autoTable(doc, {
+        head: [tableColumn],
+        body: tableRows,
+        startY: 105,
+        theme: 'striped',
+        headStyles: {
+          fillColor: [41, 128, 185],
+          textColor: 255,
+          fontSize: 10,
+          fontStyle: 'bold'
+        },
+        bodyStyles: {
+          fontSize: 10
+        },
+        columnStyles: {
+          0: { cellWidth: 20, halign: 'center' },
+          1: { cellWidth: 120 },
+          2: { cellWidth: 40, halign: 'center' }
+        },
+        alternateRowStyles: {
+          fillColor: [248, 249, 250]
+        }
+      });
+
+      // Get position after table
+      const finalY = (doc).lastAutoTable.finalY + 10;
+
+      // Remarks Section (if any)
+      if (request.remarks) {
+        doc.setFont(undefined, 'normal');
+        doc.setFontSize(10);
+        doc.setTextColor(100);
+        doc.text('Remarks:', 14, finalY + 5);
+        doc.setTextColor(0);
+        const splitRemarks = doc.splitTextToSize(request.remarks, 170);
+        doc.text(splitRemarks, 14, finalY + 12);
+      }
+
+      // Footer
+      const pageHeight = doc.internal.pageSize.height;
+      doc.setDrawColor(200, 200, 200);
+      doc.line(14, pageHeight - 30, 196, pageHeight - 30);
+
+      doc.setFontSize(8);
+      doc.setTextColor(120);
+      doc.text('This is a system-generated Purchase Order. For queries, contact procurement@csm.com', 14, pageHeight - 22);
+      doc.text(`Generated on: ${new Date().toLocaleString('en-IN')}`, 14, pageHeight - 16);
+      doc.text('Page 1 of 1', 180, pageHeight - 16);
+
+      // Signature Lines
+      doc.setDrawColor(0);
+      doc.line(14, pageHeight - 45, 70, pageHeight - 45);
+      doc.line(130, pageHeight - 45, 186, pageHeight - 45);
+      doc.setFontSize(9);
+      doc.setTextColor(0);
+      doc.text('Requested By', 30, pageHeight - 38);
+      doc.text('Approved By', 145, pageHeight - 38);
+
+      // Save PDF
+      doc.save(`${poNumber}.pdf`);
+    } catch (err) {
+      console.error('PDF Generation Error:', err);
+      alert('Failed to generate Purchase Order PDF: ' + err.message);
+    }
+  };
+
   const projectOptions = projects
     .filter(p => p.status === 'active')
     .map(p => ({ value: p.id, label: p.name }));
@@ -465,6 +623,17 @@ const Materials = () => {
                     <p className="text-sm text-gray-900">{request.remarks}</p>
                   </div>
                 )}
+
+                {/* Download Purchase Order Button - Always visible for created requests */}
+                <div className="flex gap-3 mb-4">
+                  <Button
+                    onClick={() => handleDownloadPurchaseOrder(request)}
+                    variant="outline"
+                    icon={<DownloadIcon className="w-4 h-4" />}
+                  >
+                    Download Purchase Order
+                  </Button>
+                </div>
 
                 {/* Action Buttons */}
                 {request.status === 'pending' && (
