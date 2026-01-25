@@ -22,6 +22,7 @@ import { geolocation } from '../utils/geolocation';
 import { formatTime, formatDate } from '../utils/helpers';
 import { OTPPermitModal } from '../components/OTPPermitModal';
 import PettyCashWallet from '../components/PettyCashWallet';
+import PettyCashManagement from '../components/PettyCashManagement';
 // Fallback to mock data if Supabase is not configured
 import { mockProjects, mockTasks, mockMaterialRequests, mockAttendance, mockSiteLocations } from '../data/mockData';
 
@@ -518,7 +519,7 @@ const Dashboard = () => {
 
         {/* Petty Cash Wallet - Site Engineer Only */}
         {isSiteEngineer && (
-          <PettyCashWallet 
+          <PettyCashWallet
             user={user}
             assignedProject={assignedProject}
             workerInfo={workerInfo}
@@ -810,6 +811,11 @@ const Dashboard = () => {
           </div>
         </CardContent>
       </Card>
+
+      {/* Petty Cash Management - Project Manager Only */}
+      {user?.role === 'Project Manager' && (
+        <PettyCashManagement />
+      )}
 
       {/* Two Column Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

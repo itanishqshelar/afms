@@ -5,6 +5,7 @@ import { Input } from './ui/Input';
 import { QRScanner } from './ui/QRScanner';
 import { CheckIcon, XIcon, ShieldCheckIcon } from './ui/Icons';
 import { mockToolsAPI } from '../utils/mockApi';
+import { supabase } from '../lib/supabaseClient';
 
 /**
  * ToolBorrowModal Component
@@ -144,12 +145,31 @@ export function ToolBorrowModal({
         console.log('Looking for worker with ID:', workerIdFromQR);
         console.log('Available workers:', workers.map(w => ({ id: w.id, username: w.username, name: w.name })));
         
-        // Find worker in the list
-        const worker = workers.find(w => 
+        // Find worker in the local list first
+        let worker = workers.find(w => 
           w.id === workerIdFromQR || 
           w.username === workerIdFromQR
         );
-        console.log('Found worker:', worker);
+        console.log('Found worker in local list:', worker);
+
+        // If not found locally, try fetching from Supabase directly
+        if (!worker) {
+          console.log('Worker not in local list, fetching from Supabase...');
+          try {
+            const { data: workerData, error: workerError } = await supabase
+              .from('workers')
+              .select('*')
+              .or(`id.eq.${workerIdFromQR},username.eq.${workerIdFromQR}`)
+              .single();
+            
+            if (!workerError && workerData) {
+              worker = workerData;
+              console.log('Found worker in Supabase:', worker);
+            }
+          } catch (dbErr) {
+            console.warn('Supabase worker lookup failed:', dbErr);
+          }
+        }
 
         if (!worker) {
           setError(`Worker not found. QR code: ${qrCode}`);

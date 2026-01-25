@@ -764,7 +764,7 @@ const Workers = () => {
             <ToolBorrowModal
                 isOpen={isToolCheckoutOpen}
                 onClose={() => setIsToolCheckoutOpen(false)}
-                workers={filteredWorkers}
+                workers={workers}
                 user={user}
                 onSuccess={() => {
                     // Refresh borrowings count

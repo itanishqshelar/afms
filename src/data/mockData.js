@@ -368,6 +368,16 @@ export const mockUsers = [
     email: 'ganesh@construction.com',
     phone: '+91-9876543215',
     projectId: 'proj-1'
+  },
+  {
+    id: 'user-7',
+    username: 'arav',
+    name: 'Arav Mehta',
+    role: 'Worker',
+    email: 'arav@construction.com',
+    phone: '+91-9876543223',
+    projectId: 'proj-1',
+    workerId: 'worker-5' // Link to worker ID for QR code
   }
 ];
 
@@ -416,6 +426,17 @@ export const mockWorkers = [
     project_id: 'proj-1',
     is_active: true,
     daily_task: 'Supervise foundation excavation work'
+  },
+  {
+    id: 'worker-5',
+    username: 'arav',
+    name: 'Arav Mehta',
+    role: 'Worker',
+    email: 'arav@construction.com',
+    phone: '+91-9876543223',
+    project_id: 'proj-1',
+    is_active: true,
+    daily_task: 'Concrete pouring and finishing work'
   }
 ];
 

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Card, CardTitle, CardContent } from './ui/Card';
 import { Badge } from './ui/Badge';
 import Button from './ui/Button';
@@ -10,20 +10,11 @@ import {
 } from './ui/Icons';
 import { geolocation } from '../utils/geolocation';
 import { formatDate, formatTime } from '../utils/helpers';
+import pettyCashApi from '../services/pettyCashApi';
 
 const PettyCashWallet = ({ user, assignedProject, workerInfo }) => {
-  const [walletBalance, setWalletBalance] = useState(5000); // Initial petty cash: ₹5000
-  const [transactions, setTransactions] = useState([
-    {
-      id: 'txn-1',
-      date: new Date().toISOString(),
-      description: 'Initial petty cash allocation',
-      amount: 5000,
-      type: 'credit',
-      location: null,
-      status: 'completed'
-    }
-  ]);
+  const [walletBalance, setWalletBalance] = useState(5000);
+  const [transactions, setTransactions] = useState([]);
   const [showExpenseModal, setShowExpenseModal] = useState(false);
   const [expenseForm, setExpenseForm] = useState({
     description: '',
@@ -35,6 +26,18 @@ const PettyCashWallet = ({ user, assignedProject, workerInfo }) => {
   const [currentLocation, setCurrentLocation] = useState(null);
   const [processingTransaction, setProcessingTransaction] = useState(false);
 
+  // Photo capture states
+  const [capturedPhoto, setCapturedPhoto] = useState(null);
+  const [photoPreview, setPhotoPreview] = useState(null);
+  const [showCamera, setShowCamera] = useState(false);
+  const videoRef = useRef(null);
+  const canvasRef = useRef(null);
+  const fileInputRef = useRef(null);
+
+  // Supabase sync states
+  const [loadingFromDB, setLoadingFromDB] = useState(true);
+  const [syncError, setSyncError] = useState(null);
+
   const expenseCategories = [
     { value: 'materials', label: 'Materials & Supplies' },
     { value: 'labor', label: 'Daily Labor' },
@@ -44,11 +47,117 @@ const PettyCashWallet = ({ user, assignedProject, workerInfo }) => {
     { value: 'misc', label: 'Miscellaneous' }
   ];
 
+  // Load wallet and expenses from Supabase
+  useEffect(() => {
+    const loadWalletData = async () => {
+      if (!user?.username) {
+        setLoadingFromDB(false);
+        return;
+      }
+
+      try {
+        setLoadingFromDB(true);
+        setSyncError(null);
+
+        // Load wallet balance
+        const walletData = await pettyCashApi.getWalletBalance(user.username);
+        setWalletBalance(walletData.current_balance || 5000);
+
+        // Load expenses
+        const expensesData = await pettyCashApi.getExpenses(user.username, 20);
+
+        // Convert expenses to transaction format
+        const formattedTransactions = expensesData.map(exp => ({
+          id: exp.id,
+          date: exp.expense_date,
+          description: exp.description,
+          amount: parseFloat(exp.amount),
+          type: 'debit',
+          category: exp.category,
+          location: exp.location,
+          photoUrl: exp.photo_url,
+          projectId: exp.project_id,
+          projectName: exp.project_name,
+          status: exp.status
+        }));
+
+        setTransactions(formattedTransactions);
+        console.log('Loaded wallet data:', { balance: walletData.current_balance, expenses: expensesData.length });
+      } catch (error) {
+        console.error('Error loading wallet data:', error);
+        setSyncError('Failed to load wallet data from database');
+      } finally {
+        setLoadingFromDB(false);
+      }
+    };
+
+    loadWalletData();
+  }, [user?.username]);
+
+  // Photo capture functions
+  const startCamera = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment' }
+      });
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        setShowCamera(true);
+      }
+    } catch (error) {
+      console.error('Error accessing camera:', error);
+      setGeofenceError('Failed to access camera. Please check permissions.');
+    }
+  };
+
+  const stopCamera = () => {
+    if (videoRef.current && videoRef.current.srcObject) {
+      const tracks = videoRef.current.srcObject.getTracks();
+      tracks.forEach(track => track.stop());
+      videoRef.current.srcObject = null;
+    }
+    setShowCamera(false);
+  };
+
+  const capturePhoto = () => {
+    if (videoRef.current && canvasRef.current) {
+      const video = videoRef.current;
+      const canvas = canvasRef.current;
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(video, 0, 0);
+
+      canvas.toBlob((blob) => {
+        const file = new File([blob], `expense_${Date.now()}.jpg`, { type: 'image/jpeg' });
+        setCapturedPhoto(file);
+        setPhotoPreview(URL.createObjectURL(blob));
+        stopCamera();
+      }, 'image/jpeg', 0.8);
+    }
+  };
+
+  const handleFileSelect = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      setCapturedPhoto(file);
+      setPhotoPreview(URL.createObjectURL(file));
+    }
+  };
+
+  const removePhoto = () => {
+    setCapturedPhoto(null);
+    setPhotoPreview(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
   // Verify geofence before allowing transaction
   const verifyGeofence = async () => {
     setLocationLoading(true);
     setGeofenceError('');
-    
+
     try {
       const position = await geolocation.getCurrentPosition();
       setCurrentLocation(position);
@@ -58,9 +167,9 @@ const PettyCashWallet = ({ user, assignedProject, workerInfo }) => {
         userPosition: { lat: position.latitude, lon: position.longitude },
         assignedProject: assignedProject?.name,
         projectId: workerInfo?.project_id,
-        projectLocation: assignedProject ? { 
-          lat: assignedProject.latitude || assignedProject.location_lat, 
-          lon: assignedProject.longitude || assignedProject.location_lng 
+        projectLocation: assignedProject ? {
+          lat: assignedProject.latitude || assignedProject.location_lat,
+          lon: assignedProject.longitude || assignedProject.location_lng
         } : null,
         geofenceRadius: assignedProject?.geofence_radius
       });
@@ -121,70 +230,109 @@ const PettyCashWallet = ({ user, assignedProject, workerInfo }) => {
 
   const handleExpenseSubmit = async (e) => {
     e.preventDefault();
-    
+
     const amount = parseFloat(expenseForm.amount);
-    
+
     // Validate amount
     if (!amount || amount <= 0) {
       setGeofenceError('Please enter a valid amount');
       return;
     }
-    
+
     if (amount > walletBalance) {
       setGeofenceError(`Insufficient balance. Available: ₹${walletBalance.toLocaleString()}`);
       return;
     }
 
+    // Validate photo
+    if (!capturedPhoto) {
+      setGeofenceError('Please capture or upload a photo of the expense');
+      return;
+    }
+
     // Verify geofence before processing
     setProcessingTransaction(true);
-    
+
     try {
       const geofenceResult = await verifyGeofence();
-      
+
       if (!geofenceResult.success || !geofenceResult.position) {
         setProcessingTransaction(false);
         return;
       }
 
-      // Use the position from verification result (not from state which may not be updated yet)
       const verifiedLocation = geofenceResult.position;
+      const transactionId = `txn-${Date.now()}`;
 
-      // Process transaction
-      const newTransaction = {
-        id: `txn-${Date.now()}`,
-        date: new Date().toISOString(),
+      // Get worker ID from workerInfo
+      const workerId = workerInfo?.id || user?.id || null;
+
+      // Prepare expense data for Supabase
+      const expenseData = {
+        workerId: workerId,
+        workerName: user?.name || 'Unknown',
+        workerUsername: user?.username || 'unknown',
+        projectId: assignedProject?.id || null,
+        projectName: assignedProject?.name || 'Unknown Project',
         description: expenseForm.description,
         amount: amount,
-        type: 'debit',
         category: expenseForm.category,
         location: {
           lat: verifiedLocation.latitude,
           lon: verifiedLocation.longitude,
           accuracy: verifiedLocation.accuracy
         },
-        projectId: assignedProject?.id || null,
-        projectName: assignedProject?.name || 'Unknown Project',
-        status: 'completed'
+        photo: capturedPhoto,
+        transactionId: transactionId
       };
 
-      // Update state
+      console.log('Submitting expense to Supabase:', {
+        username: user?.username,
+        amount,
+        category: expenseForm.category,
+        hasPhoto: !!capturedPhoto
+      });
+
+      // Save to Supabase
+      const savedExpense = await pettyCashApi.createExpense(expenseData);
+
+      // Create transaction object for local state
+      const newTransaction = {
+        id: savedExpense.id,
+        date: savedExpense.expense_date,
+        description: savedExpense.description,
+        amount: parseFloat(savedExpense.amount),
+        type: 'debit',
+        category: savedExpense.category,
+        location: savedExpense.location,
+        photoUrl: savedExpense.photo_url,
+        projectId: savedExpense.project_id,
+        projectName: savedExpense.project_name,
+        status: savedExpense.status
+      };
+
+      // Update local state
       setTransactions([newTransaction, ...transactions]);
       setWalletBalance(prevBalance => prevBalance - amount);
-      
+
       // Reset form and close modal
       setExpenseForm({
         description: '',
         amount: '',
         category: 'materials'
       });
+      setCapturedPhoto(null);
+      setPhotoPreview(null);
       setShowExpenseModal(false);
       setGeofenceError('');
       setCurrentLocation(null);
       setProcessingTransaction(false);
-      
+
+      console.log('Expense saved successfully:', savedExpense.id);
+
     } catch (error) {
       console.error('Error processing expense:', error);
-      setGeofenceError('Failed to process expense. Please try again.');
+      setGeofenceError(error.message || 'Failed to process expense. Please try again.');
       setProcessingTransaction(false);
     }
   };
@@ -232,7 +380,7 @@ const PettyCashWallet = ({ user, assignedProject, workerInfo }) => {
                 </svg>
               </div>
             </div>
-            
+
             <Button
               onClick={() => setShowExpenseModal(true)}
               variant="success"
@@ -266,11 +414,10 @@ const PettyCashWallet = ({ user, assignedProject, workerInfo }) => {
               transactions.slice(0, 5).map((txn) => (
                 <div key={txn.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
                   <div className="flex items-start gap-3 flex-1">
-                    <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${
-                      txn.type === 'credit' ? 'bg-green-100' : 'bg-red-100'
-                    }`}>
+                    <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${txn.type === 'credit' ? 'bg-green-100' : 'bg-red-100'
+                      }`}>
                       {txn.category && getCategoryIcon(txn.category)}
-                      {!txn.category && (txn.type === 'credit' ? 
+                      {!txn.category && (txn.type === 'credit' ?
                         <CheckIcon className="w-4 h-4 text-green-600" /> :
                         <AlertIcon className="w-4 h-4 text-red-600" />
                       )}
@@ -295,9 +442,8 @@ const PettyCashWallet = ({ user, assignedProject, workerInfo }) => {
                       )}
                     </div>
                   </div>
-                  <div className={`text-right ml-3 font-semibold ${
-                    txn.type === 'credit' ? 'text-green-600' : 'text-red-600'
-                  }`}>
+                  <div className={`text-right ml-3 font-semibold ${txn.type === 'credit' ? 'text-green-600' : 'text-red-600'
+                    }`}>
                     {txn.type === 'credit' ? '+' : '-'}₹{txn.amount.toLocaleString()}
                   </div>
                 </div>
@@ -316,6 +462,9 @@ const PettyCashWallet = ({ user, assignedProject, workerInfo }) => {
                 <h3 className="text-xl font-bold text-gray-900">Record Expense</h3>
                 <button
                   onClick={() => {
+                    stopCamera();
+                    setCapturedPhoto(null);
+                    setPhotoPreview(null);
                     setShowExpenseModal(false);
                     setGeofenceError('');
                     setCurrentLocation(null);
@@ -402,6 +551,108 @@ const PettyCashWallet = ({ user, assignedProject, workerInfo }) => {
                   </p>
                 </div>
 
+                {/* Photo Capture Section */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Expense Photo <span className="text-red-500">*</span>
+                  </label>
+
+                  {!photoPreview && !showCamera && (
+                    <div className="space-y-2">
+                      <div className="flex gap-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={startCamera}
+                          className="flex-1 flex items-center justify-center gap-2"
+                        >
+                          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+                          </svg>
+                          Take Photo
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => fileInputRef.current?.click()}
+                          className="flex-1 flex items-center justify-center gap-2"
+                        >
+                          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                          </svg>
+                          Upload Photo
+                        </Button>
+                      </div>
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept="image/*"
+                        onChange={handleFileSelect}
+                        className="hidden"
+                      />
+                    </div>
+                  )}
+
+                  {showCamera && (
+                    <div className="space-y-2">
+                      <div className="relative bg-black rounded-lg overflow-hidden">
+                        <video
+                          ref={videoRef}
+                          autoPlay
+                          playsInline
+                          className="w-full h-64 object-cover"
+                        />
+                      </div>
+                      <div className="flex gap-2">
+                        <Button
+                          type="button"
+                          variant="primary"
+                          onClick={capturePhoto}
+                          className="flex-1"
+                        >
+                          Capture
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={stopCamera}
+                          className="flex-1"
+                        >
+                          Cancel
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+
+                  {photoPreview && (
+                    <div className="space-y-2">
+                      <div className="relative rounded-lg overflow-hidden border-2 border-green-500">
+                        <img
+                          src={photoPreview}
+                          alt="Expense preview"
+                          className="w-full h-64 object-cover"
+                        />
+                        <div className="absolute top-2 right-2">
+                          <button
+                            type="button"
+                            onClick={removePhoto}
+                            className="bg-red-500 text-white rounded-full p-2 hover:bg-red-600 shadow-lg"
+                          >
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                            </svg>
+                          </button>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 text-sm text-green-600">
+                        <CheckIcon className="w-4 h-4" />
+                        <span>Photo captured successfully</span>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
                 <div className="bg-blue-50 border border-blue-200 px-4 py-3 rounded-lg">
                   <div className="flex items-start gap-2">
                     <LocationIcon className="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5" />
@@ -417,6 +668,9 @@ const PettyCashWallet = ({ user, assignedProject, workerInfo }) => {
                     type="button"
                     variant="outline"
                     onClick={() => {
+                      stopCamera();
+                      setCapturedPhoto(null);
+                      setPhotoPreview(null);
                       setShowExpenseModal(false);
                       setGeofenceError('');
                       setCurrentLocation(null);
@@ -432,9 +686,9 @@ const PettyCashWallet = ({ user, assignedProject, workerInfo }) => {
                     className="flex-1"
                     disabled={locationLoading || processingTransaction}
                   >
-                    {processingTransaction ? 'Processing...' : 
-                     locationLoading ? 'Verifying...' : 
-                     'Submit Expense'}
+                    {processingTransaction ? 'Processing...' :
+                      locationLoading ? 'Verifying...' :
+                        'Submit Expense'}
                   </Button>
                 </div>
               </form>
@@ -442,6 +696,9 @@ const PettyCashWallet = ({ user, assignedProject, workerInfo }) => {
           </div>
         </div>
       )}
+
+      {/* Hidden canvas for photo capture */}
+      <canvas ref={canvasRef} className="hidden" />
     </div>
   );
 };
